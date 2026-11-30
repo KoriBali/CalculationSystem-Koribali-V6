@@ -6,7 +6,7 @@ import "../../../report/styles/report.css";
 /**
  * SchematicPreviewCard
  * Displays pure vector schematic drawing below the calculation results table on StructuralPage.
- * Clean, tight preview view without artificial document margins or bloated whitespace.
+ * Features smooth loading animations and overlays when parameters change or recalculate.
  */
 export function SchematicPreviewCard({
   svg,
@@ -84,21 +84,41 @@ export function SchematicPreviewCard({
   }, [svg]);
 
   return (
-    <div className="bg-white rounded border border-gray-300 overflow-hidden">
-      {/* ── Header (Matches Calculation Results header design) ── */}
-      <div className="px-6 py-4 hp:px-4 hp:py-3 flex items-center gap-3 hp:gap-2 border-b border-gray-200">
-        <div className="bg-gray-100 p-2 hp:p-1.5 rounded shrink-0 border border-gray-200">
-          <CheckCircle2 className="w-5 h-5 text-gray-800" />
+    <div className="bg-white rounded border border-gray-300 overflow-hidden shadow-xs">
+      {/* ── Header (Matches Calculation Results header design with live loading status) ── */}
+      <div className="px-6 py-4 hp:px-4 hp:py-3 flex items-center justify-between gap-3 hp:gap-2 border-b border-gray-200">
+        <div className="flex items-center gap-3 hp:gap-2">
+          <div
+            className={`p-2 hp:p-1.5 rounded shrink-0 border transition-colors ${
+              isGenerating
+                ? "bg-blue-50 border-blue-200"
+                : "bg-gray-100 border-gray-200"
+            }`}
+          >
+            {isGenerating ? (
+              <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-gray-800" />
+            )}
+          </div>
+          <div>
+            <h2 className="text-gray-900 text-sm hp:text-xs font-semibold">
+              Structural Schematic Preview
+            </h2>
+          </div>
         </div>
-        <div>
-          <h2 className="text-gray-900 text-sm hp:text-xs font-semibold">
-            Structural Schematic Preview
-          </h2>
-        </div>
+
+        {/* Live Loading Badge */}
+        {isGenerating && (
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 animate-pulse">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+            <span>Updating drawing...</span>
+          </div>
+        )}
       </div>
 
-      {/* ── Schematic Drawing Content (Pure Vector Drawing, Tight Gap) ── */}
-      <div className="py-3 px-2 sm:py-4 sm:px-4 bg-white flex items-start justify-center overflow-x-auto">
+      {/* ── Schematic Drawing Content Area ── */}
+      <div className="relative py-4 px-2 sm:py-6 sm:px-4 bg-white flex items-start justify-center overflow-x-auto min-h-[360px]">
         {!isSupported ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 max-w-lg mx-auto text-center">
             <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mb-3">
@@ -117,30 +137,71 @@ export function SchematicPreviewCard({
             </p>
           </div>
         ) : isGenerating && !sanitizedSvgContent ? (
-          <div className="flex flex-col items-center justify-center py-16 text-gray-400">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600 mb-3" />
-            <p className="text-sm font-semibold text-gray-700">
-              Generating schematic preview...
+          <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+            <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center mb-3 shadow-xs">
+              <Loader2 className="w-6 h-6 animate-spin text-[#0d3b66]" />
+            </div>
+            <p className="text-sm font-semibold text-gray-800">
+              Generating schematic drawing...
             </p>
-            <p className="text-sm text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 mt-1">
               Rendering parametric CAD lines and dimensions
             </p>
           </div>
         ) : sanitizedSvgContent ? (
-          <div className="w-full max-w-[720px] mx-auto flex items-start justify-center schematic-svg-container">
+          <div className="w-full max-w-[720px] mx-auto flex items-start justify-center schematic-svg-container relative">
+            {/* SVG Vector Drawing */}
             <div
-              className="w-full flex items-start justify-center schematic-svg-inner"
+              className={`w-full flex items-start justify-center schematic-svg-inner transition-all duration-300 ${
+                isGenerating
+                  ? "opacity-35 blur-[1.5px] pointer-events-none scale-[0.99]"
+                  : "opacity-100 blur-none scale-100"
+              }`}
               dangerouslySetInnerHTML={{ __html: sanitizedSvgContent }}
             />
+
+            {/* Floating Loading Animation Overlay */}
+            {isGenerating && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[2px] transition-all duration-300 rounded">
+                <div className="flex flex-col items-center justify-center px-6 py-5 bg-white/95 rounded-xl border border-gray-200 shadow-xl max-w-xs mx-auto text-center animate-in fade-in zoom-in-95 duration-200">
+                  <div className="w-11 h-11 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center mb-3">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#0d3b66]" />
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Updating Schematic Preview...
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Recalculating dimensions & regenerating CAD vector lines
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         ) : typeof svg === "string" &&
           (svg.startsWith("/") || svg.startsWith("http")) ? (
-          <div className="w-full max-w-[720px] mx-auto flex items-start justify-center">
+          <div className="w-full max-w-[720px] mx-auto flex items-start justify-center relative">
             <img
               src={svg}
               alt="Structural Schematic Preview"
-              className="max-h-[245mm] max-w-full mx-auto object-contain block"
+              className={`max-h-[245mm] max-w-full mx-auto object-contain block transition-all duration-300 ${
+                isGenerating
+                  ? "opacity-35 blur-[1.5px]"
+                  : "opacity-100 blur-none"
+              }`}
             />
+            {isGenerating && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[2px] rounded">
+                <div className="flex flex-col items-center justify-center px-6 py-5 bg-white/95 rounded-xl border border-gray-200 shadow-xl max-w-xs mx-auto text-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#0d3b66] mb-2" />
+                  <p className="text-sm font-semibold text-gray-900">
+                    Updating Schematic Preview...
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Recalculating dimensions & regenerating CAD vector lines
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400 text-center max-w-md">

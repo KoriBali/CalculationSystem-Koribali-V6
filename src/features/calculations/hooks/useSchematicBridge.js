@@ -47,6 +47,7 @@ export function useSchematicBridge({
   });
 
   const lastRequestIdRef = useRef("");
+  const generatingTimeoutRef = useRef(null);
   const targetOrigin = (() => {
     try {
       return new URL(schematicUrl, window.location.href).origin;
@@ -97,6 +98,11 @@ export function useSchematicBridge({
       setIsGenerating(true);
       setError(null);
 
+      if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
+      generatingTimeoutRef.current = setTimeout(() => {
+        setIsGenerating(false);
+      }, 15000);
+
       postToSchematic({
         version: 1,
         type: "SET_PARAMETERS",
@@ -142,6 +148,11 @@ export function useSchematicBridge({
       lastRequestIdRef.current = reqId;
       setIsGenerating(true);
       setError(null);
+
+      if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
+      generatingTimeoutRef.current = setTimeout(() => {
+        setIsGenerating(false);
+      }, 15000);
 
       postToSchematic({
         version: 1,
@@ -191,6 +202,19 @@ export function useSchematicBridge({
 
       const { version, type, requestId, payload } = event.data || {};
       if (version !== 1) return;
+
+      if (
+        type === "SCHEMATIC_GENERATED" ||
+        type === "SCHEMATIC_ERROR" ||
+        type === "SCHEMATIC_APPLIED" ||
+        type?.includes("CANCEL") ||
+        type?.includes("CLOSE")
+      ) {
+        if (generatingTimeoutRef.current) {
+          clearTimeout(generatingTimeoutRef.current);
+          generatingTimeoutRef.current = null;
+        }
+      }
 
       switch (type) {
         case "SCHEMATIC_EDITOR_CANCELLED":
@@ -277,7 +301,12 @@ export function useSchematicBridge({
     };
 
     window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      if (generatingTimeoutRef.current) {
+        clearTimeout(generatingTimeoutRef.current);
+      }
+    };
   }, [iframeRef, targetOrigin, updateData, onApplied, onCancel, onError]);
 
   // Command: REGENERATE / RESET TO ORIGINAL

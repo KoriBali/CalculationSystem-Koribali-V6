@@ -373,15 +373,30 @@ export default function StructuralPage() {
     }
   }, [calculation.calculationKey, calculation.isCalculated]);
 
+  const [isSchematicCalculating, setIsSchematicCalculating] = useState(false);
+
+  useEffect(() => {
+    if (!isSchematicGenerating && isSchematicCalculating && !calculation.loading) {
+      setIsSchematicCalculating(false);
+    }
+  }, [isSchematicGenerating, isSchematicCalculating, calculation.loading]);
+
+  const isSchematicPreviewLoading = Boolean(
+    isSchematicGenerating || isSchematicCalculating || calculation.loading
+  );
+
   const handleCalculateClick = async () => {
     try {
+      setIsSchematicCalculating(true);
       const isSuccess = await calculation.calculate();
       if (!isSuccess) {
         // Calculation did not succeed (validation failed or API error)
         // Do NOT scroll or navigate to results table
+        setIsSchematicCalculating(false);
         return;
       }
     } catch {
+      setIsSchematicCalculating(false);
       // errors handled inside calculation hook
     }
   };
@@ -4610,7 +4625,7 @@ export default function StructuralPage() {
           {/* ── SCHEMATIC PREVIEW CARD (Below Results Table) ── */}
           <SchematicPreviewCard
             svg={previewSchematicSvg}
-            isGenerating={isSchematicGenerating}
+            isGenerating={isSchematicPreviewLoading}
             isReady={isSchematicReady}
             isSupported={schematicParams?.isSupported ?? true}
             unsupportedMessage={schematicParams?.unsupportedReason}
