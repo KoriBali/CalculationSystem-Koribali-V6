@@ -501,18 +501,16 @@ export default function ProjectToolsPage() {
               Array.isArray(beData?.stepPoles) &&
               beData.stepPoles.length > 0
             ) {
-              // Urutkan step poles agar Pole-1 selalu di Step Pole 1, Pole-2 di Step Pole 2, Pole-3 di Step Pole 3
+              // Urutkan step poles dari elevasi tertinggi ke terendah (Top ke Bottom)
+              // Pole-1 (Step 1) adalah segmen teratas (elevasi/height tertinggi),
+              // Pole-N (Step N) adalah segmen terbawah (elevasi/height terendah di atas GL).
               const sortedStepPoles = [...beData.stepPoles].sort((a, b) => {
-                const getNum = (name) => {
-                  const m = String(name || "").match(/\d+/);
-                  return m ? Number(m[0]) : 0;
-                };
-                const numA = getNum(a.name);
-                const numB = getNum(b.name);
-                if (numA && numB) return numA - numB;
-                return (
-                  Number(b.topElevationM ?? 0) - Number(a.topElevationM ?? 0)
-                );
+                const elevA = Number(a.topElevationM ?? a.elevationM ?? a.zHeight ?? a.height ?? 0);
+                const elevB = Number(b.topElevationM ?? b.elevationM ?? b.zHeight ?? b.height ?? 0);
+                if (elevA && elevB && elevA !== elevB) {
+                  return elevB - elevA;
+                }
+                return 0;
               });
 
               poles = sortedStepPoles.map((sp, idx) => {
@@ -558,7 +556,7 @@ export default function ProjectToolsPage() {
 
                 return {
                   id: String(idx + 1),
-                  name: sp.name || `Pole-${idx + 1}`,
+                  name: `Pole-${idx + 1}`,
                   material: matName,
                   poleType: poleTypeStr,
                   lowerDiameter: lowerDia,

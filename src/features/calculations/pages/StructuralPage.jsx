@@ -205,9 +205,6 @@ export default function StructuralPage() {
     expandArm: (open) => setOpenSections((p) => ({ ...p, arm: open })),
   });
 
-  // Flag to temporarily hide all "Reset to default spec" buttons per user instruction
-  const SHOW_RESET_TO_DEFAULT = false;
-
   const resultsTableRef = useRef(null);
 
   // ─── STANDARD PRESET & GROUND POSITION ──────────────────────────────────────
@@ -424,29 +421,6 @@ export default function StructuralPage() {
       updateCondition({ baseplateEnabled: isBaseplate });
     }
   }, [isBaseplate, condition.baseplateEnabled]);
-
-  // Auto-sort step poles: pastikan Pole-1 selalu berada di Step Pole 1
-  useEffect(() => {
-    if (Array.isArray(poleForm.poles) && poleForm.poles.length > 1) {
-      const firstNum = (poleForm.poles[0]?.name || "").match(/\d+/)?.[0];
-      const lastNum = (
-        poleForm.poles[poleForm.poles.length - 1]?.name || ""
-      ).match(/\d+/)?.[0];
-      if (firstNum && lastNum && Number(firstNum) > Number(lastNum)) {
-        const sorted = [...poleForm.poles]
-          .sort((a, b) => {
-            const numA = Number((a.name || "").match(/\d+/)?.[0] || 0);
-            const numB = Number((b.name || "").match(/\d+/)?.[0] || 0);
-            return numA - numB;
-          })
-          .map((p, idx) => ({
-            ...p,
-            id: String(idx + 1),
-          }));
-        poleForm.setPoles(sorted);
-      }
-    }
-  }, [poleForm.poles]);
 
   // Auto-heal custom mode: dihapus karena memicu false positive saat pengguna
   // menginput tiang custom yang kebetulan memiliki ukuran serupa standar (165/85/8000).
@@ -715,10 +689,10 @@ export default function StructuralPage() {
 
   // Per-field / per-item modification helpers against standard preset
   const isLowestHeightModified = useMemo(() => {
-    if (!isStandard || !standardPreset?.poleConfig) return false;
+    if (!isStandard || !standardPreset) return false;
     const defaultVal = isUnderGL ? "-300" : "0";
     const presetLowest = String(
-      standardPreset.poleConfig.lowestHeight ?? defaultVal,
+      standardPreset.poleConfig?.lowestHeight ?? defaultVal,
     );
     const currentLowest = String(poleConfigForm.poleConfig?.lowestHeight ?? "");
     return currentLowest !== "" && presetLowest !== currentLowest;
@@ -730,10 +704,10 @@ export default function StructuralPage() {
   ]);
 
   const isOverdesignModified = useMemo(() => {
-    if (!isStandard || !standardPreset?.poleConfig) return false;
+    if (!isStandard || !standardPreset) return false;
     const presetOd = String(
-      standardPreset.poleConfig.overDesign ??
-      standardPreset.poleConfig.overdesignFactor ??
+      standardPreset.poleConfig?.overDesign ??
+      standardPreset.poleConfig?.overdesignFactor ??
       "1",
     );
     const currentOd = String(
@@ -748,6 +722,170 @@ export default function StructuralPage() {
     poleConfigForm.poleConfig?.overDesign,
     poleConfigForm.poleConfig?.overdesignFactor,
   ]);
+
+  const isPolesModified = useMemo(() => {
+    if (!isStandard || !standardPreset?.poles) return false;
+    const presetPoles = standardPreset.poles || [];
+    const currentPoles = poleForm.poles || [];
+    if (presetPoles.length !== currentPoles.length) return true;
+    for (let i = 0; i < presetPoles.length; i++) {
+      const p1 = presetPoles[i];
+      const p2 = currentPoles[i];
+      if (
+        String(p1.zHeight ?? p1.height ?? "") !==
+        String(p2.zHeight ?? p2.height ?? "") ||
+        String(p1.lowerDiameter ?? "") !== String(p2.lowerDiameter ?? "") ||
+        String(p1.upperDiameter ?? "") !== String(p2.upperDiameter ?? "") ||
+        String(p1.lowerThickness ?? "") !== String(p2.lowerThickness ?? "") ||
+        String(p1.upperThickness ?? "") !== String(p2.upperThickness ?? "") ||
+        String(p1.material ?? "") !== String(p2.material ?? "") ||
+        String(p1.poleType ?? p1.type ?? "") !==
+        String(p2.poleType ?? p2.type ?? "") ||
+        String(p1.name ?? "") !== String(p2.name ?? "")
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [isStandard, standardPreset, poleForm.poles]);
+
+  const isDirectObjectsModified = useMemo(() => {
+    if (!isStandard || !standardPreset) return false;
+    const presetDo = standardPreset.directObjects || [];
+    const currentDo = doForm.directObjects || [];
+    if (presetDo.length !== currentDo.length) return true;
+    for (let i = 0; i < presetDo.length; i++) {
+      const d1 = presetDo[i];
+      const d2 = currentDo[i];
+      if (
+        String(d1.frontArea ?? "") !== String(d2.frontArea ?? "") ||
+        String(d1.sideArea ?? "") !== String(d2.sideArea ?? "") ||
+        String(d1.weight ?? "") !== String(d2.weight ?? "") ||
+        String(d1.zHeight ?? "") !== String(d2.zHeight ?? "") ||
+        String(d1.nnC ?? "1") !== String(d2.nnC ?? "1") ||
+        String(d1.quantity ?? "1") !== String(d2.quantity ?? "1") ||
+        String(d1.name ?? "") !== String(d2.name ?? "") ||
+        String(d1.type ?? "omni") !== String(d2.type ?? "omni") ||
+        String(d1.fixAngle ?? "0") !== String(d2.fixAngle ?? "0")
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [isStandard, standardPreset, doForm.directObjects]);
+
+  const isArmsModified = useMemo(() => {
+    if (!isStandard || !standardPreset) return false;
+    const presetArms = standardPreset.arms || [];
+    const currentArms = armForm.arms || [];
+    if (presetArms.length !== currentArms.length) return true;
+    for (let i = 0; i < presetArms.length; i++) {
+      const a1 = presetArms[i];
+      const a2 = currentArms[i];
+      if (
+        String(a1.diameter ?? a1.diameterMm ?? "") !==
+        String(a2.diameter ?? a2.diameterMm ?? "") ||
+        String(a1.thickness ?? a1.thicknessMm ?? "") !==
+        String(a2.thickness ?? a2.thicknessMm ?? "") ||
+        String(a1.length ?? a1.totalLengthM ?? "") !==
+        String(a2.length ?? a2.totalLengthM ?? "") ||
+        String(a1.expLength ?? a1.expansionLengthMm ?? "") !==
+        String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
+        String(a1.height ?? a1.zHeight ?? "") !==
+        String(a2.height ?? a2.zHeight ?? "") ||
+        String(a1.hDistance ?? "") !== String(a2.hDistance ?? "") ||
+        String(a1.fixAngle ?? "0") !== String(a2.fixAngle ?? "0") ||
+        String(a1.nnC ?? "0.7") !== String(a2.nnC ?? "0.7") ||
+        String(a1.quantity ?? "1") !== String(a2.quantity ?? "1") ||
+        String(a1.material ?? "STK400") !== String(a2.material ?? "STK400") ||
+        String(a1.name ?? "") !== String(a2.name ?? "")
+      ) {
+        return true;
+      }
+      const o1 = a1.armObjects || a1.objects || [];
+      const o2 = a2.armObjects || a2.objects || [];
+      if (o1.length !== o2.length) return true;
+      for (let j = 0; j < o1.length; j++) {
+        if (
+          String(o1[j].frontArea ?? "") !== String(o2[j].frontArea ?? "") ||
+          String(o1[j].sideArea ?? "") !== String(o2[j].sideArea ?? "") ||
+          String(o1[j].weight ?? "") !== String(o2[j].weight ?? "") ||
+          String(o1[j].hDistance ?? "") !== String(o2[j].hDistance ?? "") ||
+          String(o1[j].nnC ?? "1") !== String(o2[j].nnC ?? "1") ||
+          String(o1[j].quantity ?? "1") !== String(o2[j].quantity ?? "1") ||
+          String(o1[j].fixAngle ?? "0") !== String(o2[j].fixAngle ?? "0") ||
+          String(o1[j].name ?? "") !== String(o2[j].name ?? "") ||
+          String(o1[j].type ?? "omni") !== String(o2[j].type ?? "omni")
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }, [isStandard, standardPreset, armForm.arms]);
+
+  const isOhwModified = useMemo(() => {
+    if (!isStandard) return false;
+    const currentOhw = ohwForm.overheadWires || [];
+    return currentOhw.length > 0;
+  }, [isStandard, ohwForm.overheadWires]);
+
+  const handleResetLowestHeight = () => {
+    const defaultVal =
+      standardPreset?.poleConfig?.lowestHeight ??
+      (isUnderGL ? "-300" : "0");
+    poleConfigForm.updatePoleConfig({
+      lowestHeight: defaultVal,
+    });
+    poleConfigForm.setPoleConfigErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next.lowestHeight;
+      return next;
+    });
+  };
+
+  const handleResetOverdesign = () => {
+    const defaultOd =
+      standardPreset?.poleConfig?.overDesign ??
+      standardPreset?.poleConfig?.overdesignFactor ??
+      "1";
+    poleConfigForm.updatePoleConfig({
+      overDesign: defaultOd,
+      overdesignFactor: defaultOd,
+    });
+    poleConfigForm.setPoleConfigErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next.overDesign;
+      delete next.overdesignFactor;
+      return next;
+    });
+  };
+
+  const handleResetPoles = () => {
+    if (!standardPreset?.poles) return;
+    poleForm.setPoles(JSON.parse(JSON.stringify(standardPreset.poles)));
+    poleForm.setPoleErrors?.({});
+  };
+
+  const handleResetDirectObjects = () => {
+    const defaultDo = standardPreset?.directObjects || [];
+    doForm.setDirectObjects(JSON.parse(JSON.stringify(defaultDo)));
+    doForm.setDoErrors?.({});
+  };
+
+  const handleResetArms = () => {
+    const defaultArms = standardPreset?.arms || [];
+    armForm.setArms(JSON.parse(JSON.stringify(defaultArms)));
+    armForm.setArmsErrors?.({});
+    armForm.setAoErrors?.({});
+  };
+
+  const handleResetOverheadWires = () => {
+    ohwForm.setOverheadWires([]);
+    ohwForm.setOhwErrors?.({});
+  };
 
   const isPoleModified = useCallback(
     (pole, idx) => {
@@ -838,6 +976,27 @@ export default function StructuralPage() {
     [isStandard, standardPreset],
   );
 
+  // Sembunyikan pesan error inline jika terlalu panjang (seperti validasi struktural),
+  // karena pesan lengkapnya sudah ditampilkan secara detail di modal popup
+  const formatInlineError = (err) => {
+    if (!err || typeof err !== "string") return null;
+    const lower = err.toLowerCase();
+    if (
+      err.length > 25 ||
+      lower.includes("pole ") ||
+      lower.includes("must not") ||
+      lower.includes("must match") ||
+      lower.includes("must be") ||
+      lower.includes("higher than") ||
+      lower.includes("lower than") ||
+      lower.includes("smaller than") ||
+      lower.includes("exceeds half")
+    ) {
+      return null;
+    }
+    return err;
+  };
+
   const handleResetToStandard = () => {
     if (!standardPreset) return;
     if (standardPreset.poles) {
@@ -860,6 +1019,14 @@ export default function StructuralPage() {
       );
     }
 
+    // Clear all error states
+    poleConfigForm.setPoleConfigErrors?.({});
+    poleForm.setPoleErrors?.({});
+    doForm.setDoErrors?.({});
+    armForm.setArmsErrors?.({});
+    armForm.setAoErrors?.({});
+    ohwForm.setOhwErrors?.({});
+
     // Reset ground mode tracking and Under GL baseline
     currentGroundModeRef.current = "onGL";
     baseUnderPolesRef.current = null;
@@ -878,11 +1045,6 @@ export default function StructuralPage() {
       sessionStorage.removeItem(`${projectType}_showResults`);
       sessionStorage.removeItem(`${projectType}_calculatedInputsFingerprint`);
     } catch { }
-
-    calculation.setToast?.({
-      message: "Reset to standard specifications successfully.",
-      type: "success",
-    });
   };
 
   // ─── 4B. DYNAMIC ON GL <-> UNDER GL TRANSITION HANDLER ────────────────────────
@@ -995,6 +1157,9 @@ export default function StructuralPage() {
     });
   };
   const handleResetPole = (idx) => {
+    const targetPole = poleForm.poles?.[idx];
+    const poleId = targetPole?.id || String(idx + 1);
+
     poleForm.setPoles((prev) => {
       const next = [...prev];
       if (isStandard && standardPreset?.poles?.[idx]) {
@@ -1015,6 +1180,43 @@ export default function StructuralPage() {
           zHeight: "",
           quantity: "1",
         };
+      }
+      return next;
+    });
+
+    // Clear error states untuk pole ini dan bersihkan stale relative error pada tetangganya
+    poleForm.setPoleErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next[poleId];
+      delete next[String(idx + 1)];
+      delete next[idx];
+
+      if (isStandard) {
+        [idx + 1, idx - 1].forEach((neighborIdx) => {
+          if (neighborIdx >= 0) {
+            const nKey = String(neighborIdx + 1);
+            if (next[nKey]) {
+              const cleaned = { ...next[nKey] };
+              Object.keys(cleaned).forEach((k) => {
+                const msg = cleaned[k];
+                if (
+                  typeof msg === "string" &&
+                  (msg.toLowerCase().includes("previous") ||
+                    msg.toLowerCase().includes("higher than") ||
+                    msg.toLowerCase().includes("match"))
+                ) {
+                  delete cleaned[k];
+                }
+              });
+              if (Object.keys(cleaned).length === 0) {
+                delete next[nKey];
+              } else {
+                next[nKey] = cleaned;
+              }
+            }
+          }
+        });
       }
       return next;
     });
@@ -1088,6 +1290,9 @@ export default function StructuralPage() {
     });
   };
   const handleResetDo = (idx) => {
+    const targetDo = doForm.directObjects?.[idx];
+    const doId = targetDo?.idDo || targetDo?.id || String(idx + 1);
+
     doForm.setDirectObjects((prev) => {
       const next = [...prev];
       if (isStandard && standardPreset?.directObjects?.[idx]) {
@@ -1109,6 +1314,16 @@ export default function StructuralPage() {
           fixAngle: "0",
         };
       }
+      return next;
+    });
+
+    // Clear error states untuk direct object ini
+    doForm.setDoErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next[doId];
+      delete next[String(idx + 1)];
+      delete next[idx];
       return next;
     });
   };
@@ -1260,6 +1475,9 @@ export default function StructuralPage() {
     });
   };
   const handleResetArm = (idx) => {
+    const targetArm = armForm.arms?.[idx];
+    const armId = targetArm?.idArm || targetArm?.id || String(idx + 1);
+
     armForm.setArms((prev) => {
       const next = [...prev];
       if (isStandard && standardPreset?.arms?.[idx]) {
@@ -1284,6 +1502,16 @@ export default function StructuralPage() {
           armObjects: [],
         };
       }
+      return next;
+    });
+
+    // Clear error states untuk arm ini
+    armForm.setArmsErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next[armId];
+      delete next[String(idx + 1)];
+      delete next[idx];
       return next;
     });
   };
@@ -1362,6 +1590,11 @@ export default function StructuralPage() {
     });
   };
   const handleResetAo = (armIdx, aoIdx) => {
+    const targetArm = armForm.arms?.[armIdx];
+    const targetAo = targetArm?.armObjects?.[aoIdx];
+    const aoCompoundId = `${targetArm?.idArm || armIdx + 1}_${targetAo?.idAo || aoIdx + 1}`;
+    const aoId = targetAo?.idAo || targetAo?.id || String(aoIdx + 1);
+
     armForm.setArms((prev) => {
       const next = [...prev];
       const target = { ...next[armIdx] };
@@ -1387,6 +1620,17 @@ export default function StructuralPage() {
       }
       target.armObjects = aos;
       next[armIdx] = target;
+      return next;
+    });
+
+    // Clear error states untuk arm object ini
+    armForm.setAoErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next[aoCompoundId];
+      delete next[aoId];
+      delete next[String(aoIdx + 1)];
+      delete next[aoIdx];
       return next;
     });
   };
@@ -1654,21 +1898,6 @@ export default function StructuralPage() {
 
           {openSections.spec && (
             <div className="p-5 space-y-6">
-              {/* ── Standard Customization Global Revert Button ── */}
-              {SHOW_RESET_TO_DEFAULT && isStandard && isModifiedFromPreset && (
-                <div className="flex justify-end -mb-2">
-                  <button
-                    type="button"
-                    onClick={handleResetToStandard}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
-                    title="Reset all specifications back to standard preset"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Reset to default spec</span>
-                  </button>
-                </div>
-              )}
-
               {/* ── Sub-section 0: Embedment Length (Khusus mode Embedment) ── */}
               {isEmbedment && (
                 <div className="border border-gray-200 rounded p-4 bg-white">
@@ -1759,18 +1988,12 @@ export default function StructuralPage() {
                       Lowest Height Position
                     </h3>
                   </div>
-                  {SHOW_RESET_TO_DEFAULT && isLowestHeightModified && (
+                  {isStandard && isLowestHeightModified && (
                     <button
                       type="button"
-                      onClick={() => {
-                        const defaultVal =
-                          standardPreset?.poleConfig?.lowestHeight ??
-                          (isUnderGL ? "-300" : "0");
-                        poleConfigForm.updatePoleConfig({
-                          lowestHeight: defaultVal,
-                        });
-                      }}
+                      onClick={handleResetLowestHeight}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                      title="Reset lowest height back to default spec"
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
                       <span>Reset to default spec</span>
@@ -1884,18 +2107,12 @@ export default function StructuralPage() {
                     </div>
                   </div>
 
-                  {SHOW_RESET_TO_DEFAULT && isOverdesignModified && (
+                  {isStandard && isOverdesignModified && (
                     <button
                       type="button"
-                      onClick={() => {
-                        poleConfigForm.updatePoleConfig({
-                          overDesign:
-                            standardPreset.poleConfig?.overDesign ?? "1",
-                          overdesignFactor:
-                            standardPreset.poleConfig?.overDesign ?? "1",
-                        });
-                      }}
+                      onClick={handleResetOverdesign}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                      title="Reset overdesign factor back to default spec"
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
                       <span>Reset to default spec</span>
@@ -1921,19 +2138,6 @@ export default function StructuralPage() {
                       <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
                       Step Poles
                     </h3>
-                    {SHOW_RESET_TO_DEFAULT &&
-                      isStandard &&
-                      isModifiedFromPreset && (
-                        <button
-                          type="button"
-                          onClick={handleResetToStandard}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
-                          title="Reset all specifications back to standard preset"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Reset to default spec</span>
-                        </button>
-                      )}
                     {!isStandard && (
                       <p className="text-xs text-gray-500 mt-0.5">
                         Configure up to 6 Step Poles with their respective
@@ -1989,6 +2193,19 @@ export default function StructuralPage() {
                             {pole.poleType || "Straight"} Type
                           </span>
                         </div>
+
+                        {/* Top-right card action for Standard Mode: Reset to default spec per pole item */}
+                        {isStandard && isPoleModified(pole, idx) && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetPole(idx)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                            title="Reset this step pole to default spec"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Reset to default spec</span>
+                          </button>
+                        )}
 
                         {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
                         {!isStandard && (
@@ -2078,9 +2295,9 @@ export default function StructuralPage() {
                                     : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
                                   }`}
                               />
-                              {typeof poleErr.name === "string" && (
+                              {formatInlineError(poleErr.name) && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{poleErr.name}
+                                  *{formatInlineError(poleErr.name)}
                                 </p>
                               )}
                             </div>
@@ -2199,14 +2416,18 @@ export default function StructuralPage() {
                                   mm
                                 </span>
                               </div>
-                              {(poleErr.lowerDiameter ||
-                                (isStraight && poleErr.upperDiameter)) && (
-                                  <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *
-                                    {poleErr.lowerDiameter ||
-                                      (isStraight && poleErr.upperDiameter)}
-                                  </p>
-                                )}
+                              {formatInlineError(
+                                poleErr.lowerDiameter ||
+                                  (isStraight && poleErr.upperDiameter),
+                              ) && (
+                                <p className="text-[10px] text-red-500 mt-1 truncate">
+                                  *
+                                  {formatInlineError(
+                                    poleErr.lowerDiameter ||
+                                      (isStraight && poleErr.upperDiameter),
+                                  )}
+                                </p>
+                              )}
                             </div>
 
                             {/* Upper Diameter (Taper only) */}
@@ -2243,9 +2464,9 @@ export default function StructuralPage() {
                                     mm
                                   </span>
                                 </div>
-                                {typeof poleErr.upperDiameter === "string" && (
+                                {formatInlineError(poleErr.upperDiameter) && (
                                   <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *{poleErr.upperDiameter}
+                                    *{formatInlineError(poleErr.upperDiameter)}
                                   </p>
                                 )}
                               </div>
@@ -2292,14 +2513,18 @@ export default function StructuralPage() {
                                   mm
                                 </span>
                               </div>
-                              {(poleErr.lowerThickness ||
-                                (isStraight && poleErr.upperThickness)) && (
-                                  <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *
-                                    {poleErr.lowerThickness ||
-                                      (isStraight && poleErr.upperThickness)}
-                                  </p>
-                                )}
+                              {formatInlineError(
+                                poleErr.lowerThickness ||
+                                  (isStraight && poleErr.upperThickness),
+                              ) && (
+                                <p className="text-[10px] text-red-500 mt-1 truncate">
+                                  *
+                                  {formatInlineError(
+                                    poleErr.lowerThickness ||
+                                      (isStraight && poleErr.upperThickness),
+                                  )}
+                                </p>
+                              )}
                             </div>
 
                             {/* Upper Thickness (Taper only) */}
@@ -2337,9 +2562,9 @@ export default function StructuralPage() {
                                     mm
                                   </span>
                                 </div>
-                                {typeof poleErr.upperThickness === "string" && (
+                                {formatInlineError(poleErr.upperThickness) && (
                                   <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *{poleErr.upperThickness}
+                                    *{formatInlineError(poleErr.upperThickness)}
                                   </p>
                                 )}
                               </div>
@@ -2378,9 +2603,9 @@ export default function StructuralPage() {
                                   mm
                                 </span>
                               </div>
-                              {typeof poleErr.zHeight === "string" && (
+                              {formatInlineError(poleErr.zHeight) && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{poleErr.zHeight}
+                                  *{formatInlineError(poleErr.zHeight)}
                                 </p>
                               )}
                             </div>
@@ -2419,9 +2644,9 @@ export default function StructuralPage() {
                                   pcs
                                 </span>
                               </div>
-                              {typeof poleErr.quantity === "string" && (
+                              {formatInlineError(poleErr.quantity) && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{poleErr.quantity}
+                                  *{formatInlineError(poleErr.quantity)}
                                 </p>
                               )}
                             </div>
@@ -2469,7 +2694,7 @@ export default function StructuralPage() {
             {openSections.directObject && (
               <div className="p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div>
+                  <div className="flex items-center gap-3">
                     <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
                       <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
                       Direct Objects
@@ -2543,6 +2768,19 @@ export default function StructuralPage() {
                                 Type
                               </span>
                             </div>
+
+                            {/* Top-right card action for Standard Mode: Reset to default spec per DO item */}
+                            {isStandard && isDoModified(obj, idx) && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetDo(idx)}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                                title="Reset this direct object to default spec"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                                <span>Reset to default spec</span>
+                              </button>
+                            )}
 
                             {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
                             {!isStandard && (
@@ -2988,10 +3226,12 @@ export default function StructuralPage() {
               <div className="p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div>
-                    <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
-                      Overhead Wires
-                    </h3>
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
+                        <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
+                        Overhead Wires
+                      </h3>
+                    </div>
                     <p className="text-xs text-gray-500 mt-0.5">
                       Configure up to 4 Overhead Wires with their respective
                       specifications.
@@ -3497,7 +3737,7 @@ export default function StructuralPage() {
             {openSections.arm && (
               <div className="p-5 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div>
+                  <div className="flex items-center gap-3">
                     <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
                       <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
                       Arms
@@ -3566,6 +3806,19 @@ export default function StructuralPage() {
                                 Arm
                               </span>
                             </div>
+
+                            {/* Top-right card action for Standard Mode: Reset to default spec per Arm item */}
+                            {isStandard && isArmModified(arm, armIdx) && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetArm(armIdx)}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                                title="Reset this arm to default spec"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                                <span>Reset to default spec</span>
+                              </button>
+                            )}
 
                             {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
                             {!isStandard && (
@@ -4112,6 +4365,19 @@ export default function StructuralPage() {
                                             Type
                                           </span>
                                         </div>
+
+                                        {/* Top-right card action for Standard Mode: Reset to default spec per Arm Object item */}
+                                        {isStandard && isAoModified(armIdx, ao, aoIdx) && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleResetAo(armIdx, aoIdx)}
+                                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                                            title="Reset this arm object to default spec"
+                                          >
+                                            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                                            <span>Reset to default spec</span>
+                                          </button>
+                                        )}
 
                                         {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
                                         {!isStandard && (
