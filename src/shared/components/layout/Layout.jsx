@@ -506,8 +506,7 @@ export default function Layout() {
           onProjectCrumbClick={
             isProjectTools
               ? () => {
-                  forgetProjectToolsPath();
-                  navigate("/project-tools");
+                  navigate("/project-tools/structural");
                 }
               : handleProjectCrumbClick
           }

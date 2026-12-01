@@ -10,7 +10,7 @@
   background: white;
   border: 1px solid rgba(0, 0, 0, 0.2);
   margin: 0 auto 1em;
-  font-size: 9.5pt;
+  font-size: 9pt;
   position: relative;
 }
 
@@ -26,7 +26,7 @@
 /* header di dalam margin atas 15mm */
 .page-header {
   text-align: right;
-  font-size: 9.5pt;
+  font-size: 9pt;
 }
 
 /* konten utama */
@@ -167,12 +167,12 @@
 
 /* ===== Page 1 ===== */
 .page1-content {
-  font-size: 9.5pt;
+  font-size: 9pt;
   line-height: 1.6;
 }
 
 .page1-content-sb {
-  font-size: 9.5pt;
+  font-size: 9pt;
   line-height: 1.35;
 }
 
@@ -319,7 +319,7 @@
   pointer-events: none;
 
   /* LOCK TYPOGRAPHY: Ini kunci agar tinggi baris tidak berubah */
-  font-size: 9.5pt !important;
+  font-size: 9pt !important;
   text-rendering: optimizeLegibility !important;
   -webkit-font-smoothing: antialiased !important;
 }
@@ -337,7 +337,7 @@
 
   /* LOCK TYPOGRAPHY: Ini kunci agar tinggi baris tidak berubah */
   line-height: 1.35 !important;
-  font-size: 9.5pt !important;
+  font-size: 9pt !important;
   text-rendering: optimizeLegibility !important;
   -webkit-font-smoothing: antialiased !important;
 
@@ -345,7 +345,7 @@
   transform: translateZ(0);
 
   /* Pastikan font family identik, karena fallback font beda tinggi baris */
-  font-family: "Times New Roman", serif !important;
+  font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
 
   /* Kunci lebar tabel agar tidak ada border yang meluber */
   border-collapse: collapse !important;
@@ -388,7 +388,7 @@
 /* Print mode */
 @media print {
   .page-a4 {
-    font-family: "Times New Roman", serif;
+    font-family: "ReportTimesNumbers", "IPAex Mincho", serif;
     width: 210mm;
     height: 297mm;
     box-sizing: border-box;
@@ -396,7 +396,7 @@
     border: none; /* hilangkan border saat print */
     margin: 0 auto;
     position: relative;
-    font-size: 9.5pt; /* bisa disamakan dengan layar */
+    font-size: 9pt; /* disamakan dengan layar */
     page-break-inside: avoid;
   }
 
@@ -422,7 +422,23 @@
   } */
 }
 
+/* ===== Font Khusus Digit / Angka (Times New Roman Lebih Tipis & Ramping) ===== */
+@font-face {
+  font-family: "ReportTimesNumbers";
+  src: local("Times New Roman"), local("Times"), local("Liberation Serif");
+  /* Hanya menargetkan angka 0-9 dan desimal . , sehingga huruf Latin (sfb, JIL, Pole, dll) tetap memakai IPAex Mincho */
+  unicode-range: U+0030-0039, U+002E, U+002C;
+  /* Kurangi skala 90% agar ketebalan goresan lebih tipis dan proporsinya serasi dengan teks Mincho */
+  size-adjust: 98%;
+}
+
 /* ===== Old Lighting Pole JP Font Styling ===== */
+.old-lighting-pole-report {
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 .old-lighting-pole-report .page-cover,
 .old-lighting-pole-report .page-cover *,
 .old-lighting-pole-report .page1-content,
@@ -436,7 +452,7 @@
 .old-lighting-pole-report .page-header,
 .old-lighting-pole-report .latin,
 .old-lighting-pole-report .jp {
-  font-family: "IPAex Mincho", serif !important;
+  font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
 }
 
 /* Schematic SVG Drawing: Restore original clean CAD / Gothic sans-serif style */
@@ -448,10 +464,18 @@
 .old-lighting-pole-report .schematic-svg-container svg *,
 .old-lighting-pole-report .schematic-svg-inner svg,
 .old-lighting-pole-report .schematic-svg-inner svg * {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif !important;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif !important;
 }
 
 @media print {
+  .old-lighting-pole-report {
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   .old-lighting-pole-report .page-cover,
   .old-lighting-pole-report .page-cover *,
   .old-lighting-pole-report .page1-content,
@@ -461,7 +485,7 @@
   .old-lighting-pole-report .page-header,
   .old-lighting-pole-report .latin,
   .old-lighting-pole-report .jp {
-    font-family: "IPAex Mincho", serif !important;
+    font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
   }
 
   .schematic-svg-container svg,
@@ -472,6 +496,8 @@
   .old-lighting-pole-report .schematic-svg-container svg *,
   .old-lighting-pole-report .schematic-svg-inner svg,
   .old-lighting-pole-report .schematic-svg-inner svg * {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif !important;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif !important;
   }
 }

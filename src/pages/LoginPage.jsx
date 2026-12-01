@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { useState, useEffect } from "react";
+import { motion, useMotionValue, useTransform } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -53,6 +54,22 @@ export default function LoginPage() {
 
   // Indikator loading khusus untuk tombol "Login as Guest"
   const [isGuestSigningIn, setIsGuestSigningIn] = useState(false);
+
+  // Interactive Background Spotlight (Cyan/Light Blue)
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+
+  const handleMouseMove = ({ currentTarget, clientX, clientY }) => {
+    const { left, top } = currentTarget.getBoundingClientRect();
+    mouseX.set(clientX - left);
+    mouseY.set(clientY - top);
+  };
+
+  const spotlightBackground = useTransform(
+    [mouseX, mouseY],
+    ([x, y]) =>
+      `radial-gradient(600px circle at ${x}px ${y}px, rgba(51, 153, 204, 0.2), transparent 70%)`,
+  );
 
   // ===========================================================================
   // 3. LIFECYCLE EFFECT (SESSION CHECK)
@@ -146,20 +163,28 @@ export default function LoginPage() {
   });
 
   // ===========================================================================
-  // 6. JSX RENDER (WIREFRAME VIEW)
+  // 6. JSX RENDER
   // Struktur layout terbagi menjadi 2 panel:
-  // - Panel Kiri : Judul Sistem (Hero Title)
-  // - Panel Kanan: Form Autentikasi (Brand Logo, Input Fields, & Action Buttons)
+  // - Panel Kiri : Judul Sistem (Dark Blue Hero Panel)
+  // - Panel Kanan: Form Autentikasi (Curved White Panel)
   // ===========================================================================
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row font-sans antialiased">
-      
+    <div
+      onMouseMove={handleMouseMove}
+      className="relative min-h-screen bg-[#0d3b66] flex flex-col md:flex-row font-sans antialiased overflow-hidden"
+    >
+      {/* Interactive Gradient Spotlight (Cyan/Light Blue) */}
+      <motion.div
+        className="pointer-events-none absolute inset-0 z-0 opacity-30"
+        style={{ background: spotlightBackground }}
+      />
+
       {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* SECTION: LEFT PANEL (HERO TITLE)                                   */}
+      {/* SECTION: LEFT PANEL (DARK BLUE HERO TITLE)                         */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="w-full md:w-[45%] lg:w-[40%] flex flex-col justify-center p-6 md:p-12 lg:p-20 bg-white border-b md:border-b-0 md:border-r border-gray-300 text-gray-900 md:min-h-screen">
+      <div className="relative z-10 w-full md:w-[45%] lg:w-[40%] flex flex-col justify-center pt-10 pb-16 px-6 md:p-12 lg:p-20 text-white md:min-h-screen">
         <div className="text-center md:text-left">
-          <h2 className="text-[32px] leading-[1.15] md:text-5xl lg:text-[54px] font-semibold md:leading-[1.1] tracking-tight text-gray-900">
+          <h2 className="text-[32px] leading-[1.15] md:text-5xl lg:text-[54px] font-semibold md:leading-[1.1] tracking-tight text-white">
             Design
             <br />
             Calculation
@@ -170,10 +195,9 @@ export default function LoginPage() {
       </div>
 
       {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* SECTION: RIGHT PANEL (AUTHENTICATION FORM)                         */}
+      {/* SECTION: RIGHT PANEL (CURVED WHITE AUTHENTICATION FORM)            */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="flex-1 bg-white flex flex-col px-6 py-8 sm:p-12 lg:px-24 lg:py-16 overflow-y-auto">
-        
+      <div className="relative z-20 flex-1 bg-white rounded-t-[32px] md:rounded-t-none md:rounded-l-[40px] lg:rounded-l-[50px] shadow-[-20px_0_50px_rgba(0,0,0,0.15)] flex flex-col px-6 py-8 sm:p-12 lg:px-24 lg:py-16 overflow-y-auto -mt-6 md:mt-0">
         {/* Sub-section: Brand Logo */}
         <div className="flex items-center mb-10 md:mb-20">
           <div className="flex items-center gap-3">
@@ -182,7 +206,7 @@ export default function LoginPage() {
               alt="Kori Bali Logo"
               className="w-10 h-10 md:w-12 md:h-12 object-contain"
             />
-            <span className="text-[18px] md:text-[22px] font-bold text-gray-900 tracking-tight">
+            <span className="text-[18px] md:text-[22px] font-bold text-slate-800 tracking-tight">
               KORIBALI
             </span>
           </div>
@@ -190,15 +214,14 @@ export default function LoginPage() {
 
         {/* Sub-section: Form Box Container */}
         <div className="w-full max-w-[420px] mx-auto flex-1 flex flex-col justify-center">
-          <h1 className="text-[28px] md:text-3xl font-bold text-gray-900 tracking-tight mb-8">
+          <h1 className="text-[28px] md:text-4xl font-medium text-slate-800 tracking-tight mb-8 md:mb-10">
             Sign In
           </h1>
 
           <form onSubmit={formik.handleSubmit} className="space-y-5">
-            
             {/* Alert Notifikasi Error Server */}
             {loginError && (
-              <div className="bg-red-50 border border-red-300 px-4 py-3 flex items-center justify-between text-red-700 text-xs font-medium rounded mb-4">
+              <div className="bg-red-50 border border-red-100 px-4 py-3 flex items-center justify-between text-red-700 text-[12px] font-semibold rounded-lg mb-4">
                 <div className="flex items-center gap-2">
                   <AlertCircle size={15} />
                   <span>{loginError}</span>
@@ -207,7 +230,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setLoginError("")}
-                  className="text-red-500 hover:text-red-700 cursor-pointer"
+                  className="text-red-400 hover:text-red-600 transition-colors cursor-pointer"
                   title="Dismiss error"
                 >
                   <X size={15} />
@@ -217,25 +240,22 @@ export default function LoginPage() {
 
             {/* Input Field: Email / Username */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-gray-700">
-                Email or Username
-              </label>
-              <div className="relative">
+              <div className="relative group">
                 <input
                   type="text"
                   placeholder="Email or Username"
                   {...formik.getFieldProps("email")}
-                  className={`w-full bg-white border text-sm py-3 px-4 outline-none rounded transition-all ${
+                  className={`w-full bg-transparent border text-sm py-4 px-6 outline-none rounded-lg transition-all ${
                     formik.touched.email && formik.errors.email
-                      ? "border-red-500 ring-1 ring-red-200"
-                      : "border-gray-300 hover:border-gray-400 focus:border-gray-700 focus:ring-1 focus:ring-gray-700"
+                      ? "border-red-300 ring-4 ring-red-50"
+                      : "border-slate-200 hover:border-slate-300 focus:border-[#3399cc] focus:ring-4 focus:ring-[#3399cc]/10"
                   }`}
                 />
               </div>
 
               {/* Error Validasi Sisi Klien (Yup) */}
               {formik.touched.email && formik.errors.email && (
-                <p className="text-[11px] text-red-500 flex items-center gap-1.5 mt-1">
+                <p className="text-[11px] text-red-500 flex items-center gap-1.5 ml-4 mt-1">
                   <AlertCircle size={12} />
                   {formik.errors.email}
                 </p>
@@ -244,18 +264,15 @@ export default function LoginPage() {
 
             {/* Input Field: Password */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-gray-700">
-                Password
-              </label>
-              <div className="relative">
+              <div className="relative group">
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
                   {...formik.getFieldProps("password")}
-                  className={`w-full bg-white border text-sm py-3 pl-4 pr-12 outline-none rounded transition-all ${
+                  className={`w-full bg-transparent border text-sm py-4 pl-6 pr-14 outline-none rounded-lg transition-all ${
                     formik.touched.password && formik.errors.password
-                      ? "border-red-500 ring-1 ring-red-200"
-                      : "border-gray-300 hover:border-gray-400 focus:border-gray-700 focus:ring-1 focus:ring-gray-700"
+                      ? "border-red-300 ring-4 ring-red-50"
+                      : "border-slate-200 hover:border-slate-300 focus:border-[#3399cc] focus:ring-4 focus:ring-[#3399cc]/10"
                   }`}
                 />
 
@@ -263,7 +280,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
+                  className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   title={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
@@ -276,7 +293,7 @@ export default function LoginPage() {
 
               {/* Error Validasi Password */}
               {formik.touched.password && formik.errors.password && (
-                <p className="text-[11px] text-red-500 flex items-center gap-1.5 mt-1">
+                <p className="text-[11px] text-red-500 flex items-center gap-1.5 ml-4 mt-1">
                   <AlertCircle size={12} />
                   {formik.errors.password}
                 </p>
@@ -289,7 +306,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={formik.isSubmitting}
-                className="w-full bg-gray-900 hover:bg-gray-800 text-white font-medium py-3 px-6 rounded border border-gray-900 flex items-center justify-center gap-2 text-sm md:text-base cursor-pointer disabled:opacity-50"
+                className="w-full bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white font-medium py-4 px-6 rounded-lg shadow-lg shadow-[#3399cc]/20 hover:shadow-[#3399cc]/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm md:text-base mt-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {formik.isSubmitting ? "Signing in..." : "Sign In"}
                 {!formik.isSubmitting && <ChevronRight size={18} />}
@@ -300,11 +317,11 @@ export default function LoginPage() {
                 type="button"
                 disabled={isGuestSigningIn || formik.isSubmitting}
                 onClick={handleGuestLogin}
-                className="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-3 px-6 rounded flex items-center justify-center gap-2 text-sm md:text-base cursor-pointer disabled:opacity-50"
+                className="w-full bg-white border-2 border-slate-200 text-slate-600 hover:text-slate-800 font-medium py-3.5 px-6 rounded-lg hover:border-slate-300 hover:bg-slate-50 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm md:text-base cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isGuestSigningIn ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-gray-700" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#0d3b66]" />
                     <span>Signing in as Guest...</span>
                   </>
                 ) : (

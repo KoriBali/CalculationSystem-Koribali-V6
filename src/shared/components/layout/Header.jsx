@@ -27,13 +27,13 @@ export function Header({
         h-16
         bg-white/90 backdrop-blur-md
         border-b border-slate-200
-        flex items-center justify-between
-        px-4 lg:px-8
+        px-6
       "
     >
-      {/* ─────────────────────────────────────────────
-          LEFT SIDE
-      ───────────────────────────────────────────── */}
+      <div className="w-full max-w-[1440px] mx-auto h-full flex items-center justify-between">
+        {/* ─────────────────────────────────────────────
+            LEFT SIDE
+        ───────────────────────────────────────────── */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {/* Mobile menu */}
         {isMobile && (
@@ -144,7 +144,7 @@ export function Header({
                     <button
                       type="button"
                       onClick={onProjectCrumbClick}
-                      title={rootLabel === "Project Tools" ? `Go to ${currentTitle.global} setup` : `Go to ${currentTitle.global} drafts`}
+                      title={rootLabel === "Project Tools" ? `Go to ${currentTitle.global}` : `Go to ${currentTitle.global} drafts`}
                       className="
                         hidden sm:block
                         max-w-[120px] lg:max-w-[200px]
@@ -245,6 +245,7 @@ export function Header({
         "
       >
         <ProfileDropdown userData={userData} onLogout={onLogout} />
+      </div>
       </div>
     </header>
   );

@@ -194,7 +194,7 @@ export default function LightingPoleReportContent({
                 <span className="page1-text">(SS400, STK400, STKR400)</span>
               </div>
               <div className="flex ml-[44px]">
-                <span className="mr-[4px] tracking-[0.1em]">sfb</span>
+                <span className="mr-[4px]">sfb</span>
                 <span>
                   = {formatRawVal(officialReport?.allowableStressNMm2 ?? condition?.allowableStressNMm2 ?? 235)} N/mm<sup>2</sup>
                 </span>

@@ -69,11 +69,11 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
 
         ${
           isCollapsed
-            ? "justify-center w-11 mx-auto rounded"
-            : "gap-3 px-3 mx-1 rounded"
+            ? "justify-center w-11 mx-auto rounded-lg"
+            : "gap-3 px-3 mx-1 rounded-lg"
         }
 
-        ${isActive ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"}
+        ${isActive ? "text-white" : "text-white/65 hover:text-white"}
       `}
     >
       {/* Active background */}
@@ -82,9 +82,8 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
           layoutId={layoutId}
           className="
             absolute inset-0
-            bg-slate-100
-            border border-slate-300
-            rounded
+            bg-white/15
+            rounded-lg
             z-0
           "
           transition={SPRING_TRANSITION}
@@ -96,9 +95,9 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
         <div
           className="
             absolute inset-0
-            rounded
+            rounded-lg
             bg-transparent
-            group-hover:bg-slate-50
+            group-hover:bg-white/[0.07]
             transition-colors duration-200
             z-0
           "
@@ -181,7 +180,7 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
           py-1.5
 
           transition-colors
-          hover:bg-slate-100
+          hover:bg-white/[0.05]
 
           ${isCollapsed ? "justify-center px-1" : "gap-3 px-1.5 pr-2"}
         `}
@@ -197,12 +196,13 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
             flex items-center
             justify-center
 
-            rounded-lg
+            rounded-full
 
-            bg-white
+            bg-white/95
             p-1
 
-            border border-slate-200
+            shadow-sm
+            ring-1 ring-white/20
           "
         >
           <img
@@ -244,7 +244,7 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
                 font-bold
                 tracking-[0.01em]
 
-                text-slate-900
+                text-white
                 whitespace-nowrap
               "
             >
@@ -262,7 +262,7 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
                 font-medium
                 tracking-[0.02em]
 
-                text-slate-500
+                text-white/50
                 whitespace-nowrap
               "
             >
@@ -288,9 +288,9 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
 
             rounded-lg
 
-            text-slate-500
-            hover:text-slate-900
-            hover:bg-slate-100
+            text-white/60
+            hover:text-white
+            hover:bg-white/[0.08]
 
             transition-colors
           "
@@ -349,12 +349,18 @@ export function MobileSidebar({
 
               w-[250px]
 
-              bg-white
-              text-slate-800
+              bg-gradient-to-b
+              from-[#0d3b66]
+              to-[#0a2c4c]
+
+              text-white
+
               z-[101]
+
               flex flex-col
-              shadow-lg
-              border-r border-slate-300
+
+              shadow-2xl
+              border-r border-[#08223d]
             "
           >
             <SidebarLogo
@@ -426,9 +432,16 @@ export function DesktopSidebar({
 
         flex flex-col
 
-        bg-white
-        border-r border-slate-300
-        text-slate-800
+        bg-gradient-to-b
+        from-[#0d3b66]
+        to-[#0a2c4c]
+
+        border-r border-[#08223d]
+
+        text-white
+
+        shadow-xl
+
         z-50
       "
     >
@@ -472,12 +485,12 @@ export function DesktopSidebar({
           h-12
           shrink-0
 
-          border-t border-slate-200
+          border-t border-white/10
 
-          text-slate-400
+          text-white/45
 
-          hover:text-slate-700
-          hover:bg-slate-50
+          hover:text-white
+          hover:bg-white/[0.08]
 
           transition-colors
 
