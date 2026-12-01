@@ -1,4 +1,5 @@
 import React from "react";
+import { Pencil } from "lucide-react";
 import {
   formatDateYS,
   getDesignStandardText,
@@ -38,7 +39,21 @@ export default function LightingPoleReportContent({
   schematicUnsupportedReason = null,
   onEditSchematic = null,
   onRegenerateSchematic = null,
+  onEditCoverField = null,
 }) {
+  const coverFooterCode = (() => {
+    const hasExplicitNo =
+      cover?.calculationNumber !== undefined ||
+      cover?.reportNumber !== undefined;
+    const rawNo = String(cover?.calculationNumber ?? cover?.reportNumber ?? "")
+      .trim()
+      .replace(/^no\.?\s*/i, "");
+    if (hasExplicitNo) return rawNo ? `${rawNo}_KOR` : "";
+    const pNo = String(cover?.projectInfo?.projectNo || "").trim();
+    const hNo = String(cover?.projectInfo?.historyNo || "").trim();
+    return pNo && hNo ? `${pNo}-${hNo}_KOR` : "";
+  })();
+
   return (
     <>
       {/* ================================= COVER PAGE ================================= */}
@@ -51,9 +66,22 @@ export default function LightingPoleReportContent({
                 <span className="jp">管理記号 : </span>
                 <span>{formatManagementCode(cover?.managementCode)}</span>
               </p>
-              <div className="cover-row-1 mr-[10px] flex justify-center items-center min-w-[200px]">
+              <div className="relative cover-row-1 mr-[10px] flex justify-center items-center min-w-[200px]">
+                {onEditCoverField && (
+                  <button
+                    type="button"
+                    onClick={() => onEditCoverField("calculationNumber")}
+                    title="Edit Report Number"
+                    aria-label="Edit Report Number"
+                    className="cover-edit-btn print:hidden absolute -left-[28px] top-1/2 -translate-y-1/2"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <span className="tracking-[0.1em] jp">計算書番号 : </span>
-                <span>{formatCalculationNumber(cover?.calculationNumber)}</span>
+                <span className="cover-calc-no">
+                  {formatCalculationNumber(cover?.calculationNumber)}
+                </span>
               </div>
             </div>
 
@@ -65,27 +93,83 @@ export default function LightingPoleReportContent({
 
             {/* Project information block */}
             <div className="cover-double-line">
-              <p className="cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
+              <p className="relative cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
                 {cover?.projectName || cover?.title1 || <>&nbsp;</>}
+                {onEditCoverField && (
+                  <button
+                    type="button"
+                    onClick={() => onEditCoverField("title1")}
+                    title="Edit Cover Title 1"
+                    aria-label="Edit Cover Title 1"
+                    className="cover-edit-btn print:hidden absolute right-1.5 top-1/2 -translate-y-1/2"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </p>
-              <p className="cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
+              <p className="relative cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
                 {cover?.coverTopText || cover?.title2 || <>&nbsp;</>}
+                {onEditCoverField && (
+                  <button
+                    type="button"
+                    onClick={() => onEditCoverField("title2")}
+                    title="Edit Cover Title 2"
+                    aria-label="Edit Cover Title 2"
+                    className="cover-edit-btn print:hidden absolute right-1.5 top-1/2 -translate-y-1/2"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </p>
-              <p className="cover-inner-text text-center py-[7px] min-h-[36px] jp">
+              <p className="relative cover-inner-text text-center py-[7px] min-h-[36px] jp">
                 {cover?.coverBottomText || cover?.title3 || <>&nbsp;</>}
+                {onEditCoverField && (
+                  <button
+                    type="button"
+                    onClick={() => onEditCoverField("title3")}
+                    title="Edit Cover Title 3"
+                    aria-label="Edit Cover Title 3"
+                    className="cover-edit-btn print:hidden absolute right-1.5 top-1/2 -translate-y-1/2"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </p>
             </div>
 
             {/* Date & logo */}
             <div className="cover-row-3 text-center jp">
-              {cover?.date ? formatDateYS(cover.date) : ""}
+              <span className="relative inline-block min-w-[90px]">
+                {cover?.date ? formatDateYS(cover.date) : <>&nbsp;</>}
+                {onEditCoverField && (
+                  <button
+                    type="button"
+                    onClick={() => onEditCoverField("date")}
+                    title="Edit Report Date"
+                    aria-label="Edit Report Date"
+                    className="cover-edit-btn print:hidden absolute -right-7 top-1/2 -translate-y-1/2"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
             </div>
             <img
-              src="/images/ys-logo.png"
-              alt="logo YS"
-              className="mx-auto w-[300px] h-auto"
+              src={
+                cover?.brandType === "yp"
+                  ? "/images/yp-logo.jpg"
+                  : "/images/ys-logo.png"
+              }
+              alt={cover?.brandType === "yp" ? "logo YP" : "logo YS"}
+              className={`mx-auto w-[300px] h-auto ${
+                cover?.brandType === "yp" ? "mt-[22px]" : ""
+              }`}
             />
           </div>
+
+          {coverFooterCode && (
+            <div className="cover-footer-code">{coverFooterCode}</div>
+          )}
         </div>
       </div>
 

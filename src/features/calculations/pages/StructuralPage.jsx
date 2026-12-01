@@ -48,6 +48,8 @@ import {
   RotateCcw,
   X,
   Calculator,
+  Database,
+  Link2,
 } from "lucide-react";
 
 // Hooks Form & Kalkulasi
@@ -67,7 +69,14 @@ import { ResultsTableView } from "../components/tables/pole-result/ResultTableVi
 import { ToastModal } from "../components/modals/ToastModal";
 import { ConfirmDeleteModal } from "../components/modals/ConfirmDeleteModal";
 import { SchematicPreviewCard } from "../components/schematic/SchematicPreviewCard";
+import { ProjectInformationCard } from "../components/forms/project-info/ProjectInformationCard";
 import { SchematicEditorModal } from "../components/schematic/SchematicEditorModal";
+import {
+  fetchSalesforceProject,
+  saveProjectCalculationToDb,
+  isStructuralCalculationNG,
+  buildReportCoverFromProjectInfo,
+} from "../services/salesforceProjectService";
 import {
   useSchematicBridge,
   DEFAULT_SCHEMATIC_URL,
@@ -547,8 +556,179 @@ export default function StructuralPage() {
     }
   }, [armForm.arms]);
 
-  // ─── 4. REPORT HOOK & GENERATION ───────────────────────────────────────────
+  // ─── 4. SALESFORCE PROJECT INFORMATION & REPORT GENERATION ─────────────────
   const report = useReport(projectType);
+  const projectInfoRef = useRef(null);
+
+  const [projectInfo, setProjectInfo] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(
+        `${projectType}_salesforceProjectInfo`,
+      );
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [showProjectInfoCard, setShowProjectInfoCard] = useState(() => {
+    try {
+      return Boolean(
+        sessionStorage.getItem(`${projectType}_salesforceProjectInfo`),
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [isSavedToDb, setIsSavedToDb] = useState(() => {
+    try {
+      return (
+        sessionStorage.getItem(`${projectType}_salesforceProjectSaved`) ===
+        "true"
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [isFetchingProject, setIsFetchingProject] = useState(false);
+  const [projectFetchError, setProjectFetchError] = useState("");
+  const [isSavingProject, setIsSavingProject] = useState(false);
+
+  const isCalculationNG = useMemo(
+    () =>
+      isStructuralCalculationNG(
+        calculation.results,
+        calculation.displayResult,
+      ),
+    [calculation.results, calculation.displayResult],
+  );
+
+  // Sinkronkan state Project Information & status Save ke sessionStorage
+  useEffect(() => {
+    try {
+      if (projectInfo) {
+        sessionStorage.setItem(
+          `${projectType}_salesforceProjectInfo`,
+          JSON.stringify(projectInfo),
+        );
+      } else {
+        sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
+      }
+      sessionStorage.setItem(
+        `${projectType}_salesforceProjectSaved`,
+        isSavedToDb ? "true" : "false",
+      );
+    } catch {}
+  }, [projectType, projectInfo, isSavedToDb]);
+
+  // Jika input kalkulasi berubah setelah disimpan, tandai perlu save ulang
+  useEffect(() => {
+    if (calculation.isInputsChanged && isSavedToDb) {
+      setIsSavedToDb(false);
+    }
+  }, [calculation.isInputsChanged, isSavedToDb]);
+
+  const handleOpenProjectInfo = () => {
+    setShowProjectInfoCard(true);
+    setTimeout(() => {
+      projectInfoRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 60);
+  };
+
+  const handleFetchProject = async ({ projectNo, historyNo }) => {
+    setIsFetchingProject(true);
+    setProjectFetchError("");
+    try {
+      const res = await fetchSalesforceProject({ projectNo, historyNo });
+      if (!res?.found) {
+        setProjectInfo(null);
+        setIsSavedToDb(false);
+        setProjectFetchError(
+          res?.message ||
+            "Project data not found for the entered Project No and History No.",
+        );
+        return;
+      }
+      setProjectInfo(res.data);
+      setIsSavedToDb(false);
+      setProjectFetchError("");
+    } catch (err) {
+      setProjectFetchError(
+        err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "Failed to fetch project data from Salesforce.",
+      );
+    } finally {
+      setIsFetchingProject(false);
+    }
+  };
+
+  const handleChangeProjectField = (field, value) => {
+    setProjectInfo((prev) => (prev ? { ...prev, [field]: value } : prev));
+    if (isSavedToDb) {
+      setIsSavedToDb(false);
+    }
+  };
+
+  const handleClearProject = () => {
+    setProjectInfo(null);
+    setIsSavedToDb(false);
+    setProjectFetchError("");
+    try {
+      sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
+      sessionStorage.removeItem(`${projectType}_salesforceProjectSaved`);
+    } catch {}
+  };
+
+  const handleSaveProject = async () => {
+    if (!projectInfo || isSavingProject) return;
+    setIsSavingProject(true);
+    try {
+      const coverPayload = buildReportCoverFromProjectInfo(projectInfo, {
+        isNG: isCalculationNG,
+        isSavedToDb: true,
+      });
+      await saveProjectCalculationToDb({
+        projectInfo,
+        cover: coverPayload,
+        calculationPayload: {
+          condition,
+          poleConfig: poleConfigForm.poleConfig,
+          poles: poleForm.sections,
+          directObjects: doForm.directObjects,
+          overheadWires: ohwForm.overheadWires,
+          arms: armForm.arms,
+          results: calculation.results,
+          displayResult: calculation.displayResult,
+        },
+      });
+      setIsSavedToDb(true);
+      try {
+        sessionStorage.setItem(
+          `${projectType}_cover`,
+          JSON.stringify(coverPayload),
+        );
+      } catch {}
+      calculation.setToast({
+        message: "Project information and calculation saved to database.",
+        type: "success",
+      });
+    } catch (err) {
+      calculation.setToast({
+        message:
+          err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "Failed to save project calculation.",
+        type: "error",
+      });
+    } finally {
+      setIsSavingProject(false);
+    }
+  };
 
   const handleGenerateReport = async () => {
     if (
@@ -559,8 +739,16 @@ export default function StructuralPage() {
     ) {
       return;
     }
+    const coverOverride = projectInfo
+      ? buildReportCoverFromProjectInfo(projectInfo, {
+          isNG: isCalculationNG,
+          isSavedToDb,
+        })
+      : null;
+
     await report.makeReport({
       isCalculated: true,
+      coverOverride,
       showToast: (msg, type) => calculation.setToast({ message: msg, type }),
     });
   };
@@ -1727,7 +1915,7 @@ export default function StructuralPage() {
 
   // ─── 6. JSX RENDER VIEW ─────────────────────────────────────────────────────
   return (
-    <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8 px-2">
+    <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
       <Helmet>
         <title>Structural · Project Tools · KORI BALI</title>
       </Helmet>
@@ -4788,18 +4976,19 @@ export default function StructuralPage() {
         )}
       </div>
 
-      {/* ── ACTION BUTTONS: Calculate Results & Generate Report Side-by-Side (Above Results Table) ── */}
+      {/* ── ACTION BUTTON: Calculate Results (Above Results Table) ── */}
       <div className="mt-8 flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
         <button
           type="button"
           onClick={handleCalculateClick}
           disabled={calculation.loading}
-          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 ${calculation.loading
+          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 ${
+            calculation.loading
               ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
               : isReadyToReport
                 ? "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs cursor-pointer"
                 : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
-            }`}
+          }`}
         >
           {calculation.loading ? (
             <>
@@ -4813,38 +5002,9 @@ export default function StructuralPage() {
             </>
           )}
         </button>
-
-        <button
-          type="button"
-          onClick={handleGenerateReport}
-          disabled={!isReadyToReport || report.isGeneratingReport}
-          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${isReadyToReport && !report.isGeneratingReport
-              ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer shadow-sm"
-              : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
-            }`}
-          title={
-            !calculation.isCalculated
-              ? "Please calculate results first before generating report."
-              : calculation.isInputsChanged
-                ? "Inputs changed. Please recalculate first."
-                : "Generate Report"
-          }
-        >
-          {report.isGeneratingReport ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Generating Report...</span>
-            </>
-          ) : (
-            <>
-              <span>Generate Report</span>
-              <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
       </div>
 
-      {/* ── CALCULATION RESULTS TABLE & SCHEMATIC PREVIEW (Visible upon calculation, below action buttons) ── */}
+      {/* ── CALCULATION RESULTS TABLE, SCHEMATIC PREVIEW & PROJECT INFORMATION ── */}
       {hasCalculationResults && (
         <div
           ref={resultsTableRef}
@@ -4857,14 +5017,102 @@ export default function StructuralPage() {
             calculationKey={calculation.calculationKey}
           />
 
-          {/* ── SCHEMATIC PREVIEW CARD (Below Results Table) ── */}
+          {/* ── SCHEMATIC PREVIEW CARD (With Pull Project Data & Generate Report in Header) ── */}
           <SchematicPreviewCard
             svg={previewSchematicSvg}
             isGenerating={isSchematicPreviewLoading}
             isReady={isSchematicReady}
             isSupported={schematicParams?.isSupported ?? true}
             unsupportedMessage={schematicParams?.unsupportedReason}
+            headerActions={
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenProjectInfo}
+                  className={`px-4 py-2 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer ${
+                    projectInfo
+                      ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] border border-[#bfd0e2] shadow-xs"
+                      : "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs"
+                  }`}
+                  title={
+                    projectInfo
+                      ? `Linked to ${projectInfo.projectNo}-${projectInfo.historyNo} (click to edit)`
+                      : "Pull Project Information from Salesforce"
+                  }
+                >
+                  {projectInfo ? (
+                    <>
+                      <Link2 className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                      <span>
+                        Linked:{" "}
+                        <span className="font-semibold">
+                          {projectInfo.projectNo}
+                          {projectInfo.historyNo
+                            ? `-${projectInfo.historyNo}`
+                            : ""}
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Database className="w-4 h-4 text-gray-600 shrink-0" />
+                      <span>Pull Project Data</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGenerateReport}
+                  disabled={!isReadyToReport || report.isGeneratingReport}
+                  className={`px-5 py-2 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
+                    isReadyToReport && !report.isGeneratingReport
+                      ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                      : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
+                  }`}
+                  title={
+                    !calculation.isCalculated
+                      ? "Please calculate results first before generating report."
+                      : calculation.isInputsChanged
+                        ? "Inputs changed. Please recalculate first."
+                        : "Generate Report"
+                  }
+                >
+                  {report.isGeneratingReport ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Generating Report...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Generate Report</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </>
+            }
           />
+
+          {/* ── PROJECT INFORMATION CARD (Salesforce Lookup & Save — Below Schematic Preview) ── */}
+          {showProjectInfoCard && (
+            <ProjectInformationCard
+              sectionRef={projectInfoRef}
+              projectInfo={projectInfo}
+              isFetching={isFetchingProject}
+              fetchError={projectFetchError}
+              isSaving={isSavingProject}
+              isSavedToDb={isSavedToDb}
+              isCalculationNG={isCalculationNG}
+              isReadyToReport={isReadyToReport}
+              isGeneratingReport={report.isGeneratingReport}
+              onFetchProject={handleFetchProject}
+              onChangeField={handleChangeProjectField}
+              onSaveProject={handleSaveProject}
+              onGenerateReport={handleGenerateReport}
+              onClearProject={handleClearProject}
+            />
+          )}
         </div>
       )}
 

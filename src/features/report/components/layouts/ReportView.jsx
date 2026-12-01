@@ -19,10 +19,14 @@ import {
   Calculator,
   SendHorizontal,
   Save,
+  CheckCircle2,
 } from "lucide-react";
 import { EmptyReport } from "../../../../assets/icon";
 import { ConfirmSaveDatabaseModal } from "../../../calculations/components/modals/ConfirmSaveDatabaseModal";
-import { activeDraftRequestPath, submitCaseForCheck } from "../../../calculations/utils/requestCases";
+import {
+  activeDraftRequestPath,
+  submitCaseForCheck,
+} from "../../../calculations/utils/requestCases";
 import { SchematicEditorModal } from "../../../calculations/components/schematic/SchematicEditorModal";
 import {
   useSchematicBridge,
@@ -79,6 +83,7 @@ import {
 } from "../../../calculations/services/poleStandardService";
 import { ReportLoadingModal } from "../modals/ReportLoadingModal";
 import { ReportErrorModal } from "../modals/ReportErrorModal";
+import { CoverFieldEditModal } from "../modals/CoverFieldEditModal";
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
 
@@ -92,7 +97,8 @@ export function ReportView() {
     params.type || sessionStorage.getItem("projectType") || "lighting-project";
   const draftId = isProjectTools
     ? null
-    : (params.draftId || sessionStorage.getItem(`${projectType}_active_draft_id`));
+    : params.draftId ||
+      sessionStorage.getItem(`${projectType}_active_draft_id`);
 
   // If opened via /requests/:type/:draftId/report, ensure draft data is restored to session
   useEffect(() => {
@@ -108,12 +114,15 @@ export function ReportView() {
           try {
             const reqId = await resolveRequestIdForCase(params.draftId);
             if (reqId) {
-              const serverDraft = await getCalculationDraft(reqId, params.draftId);
+              const serverDraft = await getCalculationDraft(
+                reqId,
+                params.draftId,
+              );
               if (serverDraft && active) {
                 deserializeWorkingSession(params.type, serverDraft);
                 sessionStorage.setItem(
                   `${params.type}_draft_data_${params.draftId}`,
-                  JSON.stringify(serverDraft)
+                  JSON.stringify(serverDraft),
                 );
               }
             }
@@ -154,40 +163,43 @@ export function ReportView() {
       }
       if (!snap && isProjectTools) {
         const results = JSON.parse(
-          sessionStorage.getItem(`${projectType}_results`) || "[]"
+          sessionStorage.getItem(`${projectType}_results`) || "[]",
         );
         if (results && results.length > 0) {
           snap = {
             results,
             resultsDo: JSON.parse(
-              sessionStorage.getItem(`${projectType}_resultsDo`) || "[]"
+              sessionStorage.getItem(`${projectType}_resultsDo`) || "[]",
             ),
             resultsOhw: JSON.parse(
-              sessionStorage.getItem(`${projectType}_resultsOhw`) || "[]"
+              sessionStorage.getItem(`${projectType}_resultsOhw`) || "[]",
             ),
             resultsArm: JSON.parse(
-              sessionStorage.getItem(`${projectType}_resultsArm`) || "[]"
+              sessionStorage.getItem(`${projectType}_resultsArm`) || "[]",
             ),
             condition: JSON.parse(
-              sessionStorage.getItem(`${projectType}_condition`) || "{}"
+              sessionStorage.getItem(`${projectType}_condition`) || "{}",
             ),
             poleConfig: JSON.parse(
-              sessionStorage.getItem(`${projectType}_poleConfig`) || "{}"
+              sessionStorage.getItem(`${projectType}_poleConfig`) || "{}",
             ),
             taperPoleStandard: JSON.parse(
-              sessionStorage.getItem(`${projectType}_taperPoleStandard`) || "null"
+              sessionStorage.getItem(`${projectType}_taperPoleStandard`) ||
+                "null",
             ),
             cover: JSON.parse(
-              sessionStorage.getItem(`${projectType}_cover`) || "{}"
+              sessionStorage.getItem(`${projectType}_cover`) || "{}",
             ),
             calculatedOp: JSON.parse(
-              sessionStorage.getItem(`${projectType}_calculatedOp`) || "{}"
+              sessionStorage.getItem(`${projectType}_calculatedOp`) || "{}",
             ),
             calculatedBaseplate: JSON.parse(
-              sessionStorage.getItem(`${projectType}_calculatedBaseplate`) || "{}"
+              sessionStorage.getItem(`${projectType}_calculatedBaseplate`) ||
+                "{}",
             ),
             calculatedFoundation: JSON.parse(
-              sessionStorage.getItem(`${projectType}_calculatedFoundation`) || "{}"
+              sessionStorage.getItem(`${projectType}_calculatedFoundation`) ||
+                "{}",
             ),
           };
         }
@@ -204,7 +216,10 @@ export function ReportView() {
   const fetchOfficialReport = useCallback(
     async (isRetry = false) => {
       // If we already have official report from snapshot or state, no need to fetch
-      if (storedSnapshot?.officialReport || (officialReportFromApi && !isRetry)) {
+      if (
+        storedSnapshot?.officialReport ||
+        (officialReportFromApi && !isRetry)
+      ) {
         return;
       }
       // If already fetched and not a manual retry, prevent duplicate calls
@@ -219,19 +234,24 @@ export function ReportView() {
             setReportError(null);
 
             const storedCond = JSON.parse(
-              sessionStorage.getItem(`${projectType}_condition`) || "{}"
+              sessionStorage.getItem(`${projectType}_condition`) || "{}",
             );
             const storedTaper = JSON.parse(
-              sessionStorage.getItem(`${projectType}_taperPoleStandard`) || "{}"
+              sessionStorage.getItem(`${projectType}_taperPoleStandard`) ||
+                "{}",
             );
             const isStandard = storedCond?.poleType === "standard";
-            let poleHeightId = isStandard ? storedTaper?.poleStandardHeightId : null;
+            let poleHeightId = isStandard
+              ? storedTaper?.poleStandardHeightId
+              : null;
             if (isStandard && !poleHeightId) {
               try {
                 const poleStandards = await getPoleStandardData();
                 const stdCode = storedTaper?.poleType;
                 const entry = poleStandards?.find(
-                  (item) => item.name?.toUpperCase().includes(`(${stdCode})`) || item.name === stdCode,
+                  (item) =>
+                    item.name?.toUpperCase().includes(`(${stdCode})`) ||
+                    item.name === stdCode,
                 );
                 const rawH = Number(storedTaper?.height);
                 const mH = rawH > 100 ? rawH / 1000 : rawH;
@@ -243,12 +263,17 @@ export function ReportView() {
                   poleHeightId = matchedH.id;
                 }
               } catch (err) {
-                console.warn("Could not resolve poleStandardHeightId from master data:", err);
+                console.warn(
+                  "Could not resolve poleStandardHeightId from master data:",
+                  err,
+                );
               }
             }
 
             if (!isStandard || poleHeightId) {
-              const std = String(storedCond?.designStandard || storedCond?.standard || "").toLowerCase();
+              const std = String(
+                storedCond?.designStandard || storedCond?.standard || "",
+              ).toLowerCase();
               const isOldJil =
                 (std.includes("jil") ||
                   std.includes("lighting") ||
@@ -266,47 +291,58 @@ export function ReportView() {
                 );
               }
               if (!designStandardId) {
-                console.warn("[ReportView] Could not resolve designStandardId from master data.");
+                console.warn(
+                  "[ReportView] Could not resolve designStandardId from master data.",
+                );
                 return;
               }
 
               const storedPoleConfig = JSON.parse(
-                sessionStorage.getItem(`${projectType}_poleConfig`) || "{}"
+                sessionStorage.getItem(`${projectType}_poleConfig`) || "{}",
               );
               const lowestHeight =
-                storedPoleConfig?.lowestHeight !== undefined && storedPoleConfig?.lowestHeight !== ""
+                storedPoleConfig?.lowestHeight !== undefined &&
+                storedPoleConfig?.lowestHeight !== ""
                   ? storedPoleConfig.lowestHeight
                   : "0";
 
               const groundPosition =
-                isStandard && (storedTaper?.installationPole === "embedment" || storedCond?.groundPosition === "embedment")
+                isStandard &&
+                (storedTaper?.installationPole === "embedment" ||
+                  storedCond?.groundPosition === "embedment")
                   ? "embedment"
                   : (isStandard &&
-                      (storedTaper?.groundPosition === "underGL" ||
-                        storedTaper?.groundPosition === "under_gl")) ||
+                        (storedTaper?.groundPosition === "underGL" ||
+                          storedTaper?.groundPosition === "under_gl")) ||
                       Number(lowestHeight) < 0
                     ? "under_gl"
                     : "on_gl";
 
               const rawDoList = JSON.parse(
-                sessionStorage.getItem(`${projectType}_directObjects`) || "[]"
+                sessionStorage.getItem(`${projectType}_directObjects`) || "[]",
               );
-              const calcDirectObjects = mapCalculationDirectObjects(rawDoList, isOldJil);
+              const calcDirectObjects = mapCalculationDirectObjects(
+                rawDoList,
+                isOldJil,
+              );
 
               const rawOhwList = JSON.parse(
-                sessionStorage.getItem(`${projectType}_overheadWires`) || "[]"
+                sessionStorage.getItem(`${projectType}_overheadWires`) || "[]",
               );
               const rawArmsList = JSON.parse(
-                sessionStorage.getItem(`${projectType}_arms`) || "[]"
+                sessionStorage.getItem(`${projectType}_arms`) || "[]",
               );
               const rawPolesList = JSON.parse(
-                sessionStorage.getItem(`${projectType}_poles`) || "[]"
+                sessionStorage.getItem(`${projectType}_poles`) || "[]",
               );
               const materialsList = await getMasterMaterials();
-              const calcStepPoles = mapCalculationStepPoles(rawPolesList, materialsList);
+              const calcStepPoles = mapCalculationStepPoles(
+                rawPolesList,
+                materialsList,
+              );
 
               const poleStandardType = isStandard
-                ? (storedTaper?.poleType || storedCond?.taperPoleType || "")
+                ? storedTaper?.poleType || storedCond?.taperPoleType || ""
                 : "";
 
               const evaluatedPositionsM = calculateEvaluatedPositionsM({
@@ -318,7 +354,8 @@ export function ReportView() {
 
               const embedmentLengthMm =
                 isStandard &&
-                (storedTaper?.installationPole === "embedment" || storedCond?.groundPosition === "embedment") &&
+                (storedTaper?.installationPole === "embedment" ||
+                  storedCond?.groundPosition === "embedment") &&
                 storedTaper?.embedmentLength
                   ? Number(storedTaper.embedmentLength)
                   : null;
@@ -327,7 +364,9 @@ export function ReportView() {
                 const nominalH =
                   storedTaper?.height ||
                   storedCond?.height ||
-                  (rawPolesList?.[0]?.zHeight ? Number(rawPolesList[0].zHeight) / 1000 : null);
+                  (rawPolesList?.[0]?.zHeight
+                    ? Number(rawPolesList[0].zHeight) / 1000
+                    : null);
                 const dynamicId = await resolveStandardHeightId({
                   poleType: poleStandardType,
                   nominalHeight: nominalH,
@@ -341,9 +380,18 @@ export function ReportView() {
               const toolPayload = {
                 conditions: {
                   designStandardId,
-                  designStandard: storedCond.designStandard || storedCond.standard || "standard",
-                  windSpeed: Number(storedCond?.designWindSpeed ?? storedCond?.windSpeed ?? 60),
-                  airDensity: Number(storedCond?.designAirDensity ?? storedCond?.airDensity ?? 1.23),
+                  designStandard:
+                    storedCond.designStandard ||
+                    storedCond.standard ||
+                    "standard",
+                  windSpeed: Number(
+                    storedCond?.designWindSpeed ?? storedCond?.windSpeed ?? 60,
+                  ),
+                  airDensity: Number(
+                    storedCond?.designAirDensity ??
+                      storedCond?.airDensity ??
+                      1.23,
+                  ),
                   horizontalAcceleration: storedCond?.horizontalAcceleration
                     ? Number(storedCond.horizontalAcceleration)
                     : null,
@@ -352,24 +400,46 @@ export function ReportView() {
                     : null,
                 },
                 input: {
-                  ...(isStandard && poleHeightId ? { poleStandardHeightId: poleHeightId } : {}),
+                  ...(isStandard && poleHeightId
+                    ? { poleStandardHeightId: poleHeightId }
+                    : {}),
                   stepPoles: calcStepPoles,
                   evaluatedPositionsM,
                   directObjects: calcDirectObjects,
                   overheadWires: mapCalculationOverheadWires(rawOhwList),
-                  arms: mapCalculationArms(rawArmsList, materialsList, isOldJil),
+                  arms: mapCalculationArms(
+                    rawArmsList,
+                    materialsList,
+                    isOldJil,
+                  ),
                   groundPosition,
-                  ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
+                  ...(isStandard && embedmentLengthMm !== null
+                    ? { embedmentLengthMm }
+                    : {}),
                 },
               };
 
               const rep = await previewProjectToolsReport(toolPayload);
               const resolvedOfficial = rep?.data || rep;
-              if (resolvedOfficial && (resolvedOfficial.sections || resolvedOfficial.template || resolvedOfficial.geometry)) {
+              if (
+                resolvedOfficial &&
+                (resolvedOfficial.sections ||
+                  resolvedOfficial.template ||
+                  resolvedOfficial.geometry)
+              ) {
                 setOfficialReportFromApi(resolvedOfficial);
                 try {
-                  const existingSnap = JSON.parse(sessionStorage.getItem(`${projectType}_reportSnapshot`) || "{}");
-                  sessionStorage.setItem(`${projectType}_reportSnapshot`, JSON.stringify({ ...existingSnap, officialReport: resolvedOfficial }));
+                  const existingSnap = JSON.parse(
+                    sessionStorage.getItem(`${projectType}_reportSnapshot`) ||
+                      "{}",
+                  );
+                  sessionStorage.setItem(
+                    `${projectType}_reportSnapshot`,
+                    JSON.stringify({
+                      ...existingSnap,
+                      officialReport: resolvedOfficial,
+                    }),
+                  );
                 } catch {}
               } else if (rep) {
                 setOfficialReportFromApi(rep);
@@ -377,11 +447,22 @@ export function ReportView() {
             }
           } catch (ptErr) {
             console.warn("fetchOfficialReport project tools error:", ptErr);
-            if (!storedSnapshot?.results?.length && !storedSnapshot?.calculatedPole) {
-              const status = ptErr?.response?.status || (ptErr?.response ? "HTTP Error" : "Network Error");
+            if (
+              !storedSnapshot?.results?.length &&
+              !storedSnapshot?.calculatedPole
+            ) {
+              const status =
+                ptErr?.response?.status ||
+                (ptErr?.response ? "HTTP Error" : "Network Error");
               setReportError({
-                title: status === 422 ? "Report Validation Failed (HTTP 422)" : "Unable to Load Report",
-                message: ptErr?.response?.data?.message || ptErr?.message || "Failed to load report from server.",
+                title:
+                  status === 422
+                    ? "Report Validation Failed (HTTP 422)"
+                    : "Unable to Load Report",
+                message:
+                  ptErr?.response?.data?.message ||
+                  ptErr?.message ||
+                  "Failed to load report from server.",
                 details: ptErr?.response?.data || ptErr?.message,
                 status,
               });
@@ -394,7 +475,8 @@ export function ReportView() {
       }
 
       const foundReq = findRequestOfCase(draftId);
-      let reqId = foundReq?.request?.id || sessionStorage.getItem("active_request_id");
+      let reqId =
+        foundReq?.request?.id || sessionStorage.getItem("active_request_id");
       if (!reqId) {
         reqId = await resolveRequestIdForCase(draftId);
       }
@@ -406,24 +488,32 @@ export function ReportView() {
 
       try {
         const caseRunKey = `${projectType}_${draftId}_latest_run_id`;
-        let runId = sessionStorage.getItem(caseRunKey) || sessionStorage.getItem(`${projectType}_latest_run_id`);
+        let runId =
+          sessionStorage.getItem(caseRunKey) ||
+          sessionStorage.getItem(`${projectType}_latest_run_id`);
 
         // Always query server runs to ensure we target the latest official calculation run
         const runsRes = await getCaseRuns(reqId, draftId).catch((err) => {
           console.warn("Failed to get case runs from server:", err);
           return null;
         });
-        const runs = Array.isArray(runsRes) ? runsRes : runsRes?.items || runsRes?.runs || [];
+        const runs = Array.isArray(runsRes)
+          ? runsRes
+          : runsRes?.items || runsRes?.runs || [];
 
         if (runs.length > 0) {
           const hasTimestamps = runs.some(
-            (r) => r.createdAt || r.created_at || r.runAt || r.run_at
+            (r) => r.createdAt || r.created_at || r.runAt || r.run_at,
           );
           let newestRun = null;
           if (hasTimestamps) {
             const sortedRuns = [...runs].sort((a, b) => {
-              const timeA = new Date(a.createdAt || a.created_at || a.runAt || a.run_at || 0).getTime();
-              const timeB = new Date(b.createdAt || b.created_at || b.runAt || b.run_at || 0).getTime();
+              const timeA = new Date(
+                a.createdAt || a.created_at || a.runAt || a.run_at || 0,
+              ).getTime();
+              const timeB = new Date(
+                b.createdAt || b.created_at || b.runAt || b.run_at || 0,
+              ).getTime();
               return timeB - timeA;
             });
             newestRun = sortedRuns[0];
@@ -467,18 +557,26 @@ export function ReportView() {
             setServerCover(normalizeReportHeaderResponse(headerData));
           }
         } catch (hErr) {
-          console.debug("[fetchOfficialReport] getReportHeader error:", hErr?.message);
+          console.debug(
+            "[fetchOfficialReport] getReportHeader error:",
+            hErr?.message,
+          );
         }
       } catch (err) {
         console.warn("Auto-fetch official report error in ReportView:", err);
-        const status = err?.response?.status || (err?.response ? "HTTP Error" : "Network Error");
+        const status =
+          err?.response?.status ||
+          (err?.response ? "HTTP Error" : "Network Error");
         const detailMsg =
           err?.response?.data?.detail ||
           err?.response?.data?.message ||
           err?.message ||
           "Failed to load official report from the backend server.";
         setReportError({
-          title: status === 422 ? "Report Validation Failed (HTTP 422)" : "Unable to Load Report",
+          title:
+            status === 422
+              ? "Report Validation Failed (HTTP 422)"
+              : "Unable to Load Report",
           message:
             typeof detailMsg === "string"
               ? detailMsg
@@ -494,10 +592,18 @@ export function ReportView() {
   );
 
   useEffect(() => {
-    if (!storedSnapshot?.officialReport && !officialReportFromApi && !hasFetchedRef.current) {
+    if (
+      !storedSnapshot?.officialReport &&
+      !officialReportFromApi &&
+      !hasFetchedRef.current
+    ) {
       fetchOfficialReport();
     }
-  }, [fetchOfficialReport, storedSnapshot?.officialReport, officialReportFromApi]);
+  }, [
+    fetchOfficialReport,
+    storedSnapshot?.officialReport,
+    officialReportFromApi,
+  ]);
 
   const handleRetryFetch = useCallback(() => {
     fetchOfficialReport(true);
@@ -526,14 +632,14 @@ export function ReportView() {
         !isStraight &&
         Boolean(
           storedPole?.poleType &&
-            (storedSnapshot?.condition?.standardPoleType !==
+          (storedSnapshot?.condition?.standardPoleType !==
+            storedPole.poleType ||
+            storedSnapshot?.taperPoleStandard?.poleType !==
               storedPole.poleType ||
-              storedSnapshot?.taperPoleStandard?.poleType !==
-                storedPole.poleType ||
-              storedSnapshot?.taperPoleStandard?.groundPosition !==
-                storedPole.groundPosition ||
-              String(storedSnapshot?.taperPoleStandard?.height || "") !==
-                String(storedPole?.height || "")),
+            storedSnapshot?.taperPoleStandard?.groundPosition !==
+              storedPole.groundPosition ||
+            String(storedSnapshot?.taperPoleStandard?.height || "") !==
+              String(storedPole?.height || "")),
         );
 
       return storedSnapshot;
@@ -548,7 +654,8 @@ export function ReportView() {
     return isNaN(n) ? fallback : n;
   };
 
-  const effectiveOfficialReport = reportData?.officialReport || officialReportFromApi;
+  const effectiveOfficialReport =
+    reportData?.officialReport || officialReportFromApi;
 
   // ── Schematic setup (Standard Pole IA, IS, LA, LS, TA, TS & Standard Straight) ──
   const taperPoleStandard = useMemo(() => {
@@ -566,10 +673,13 @@ export function ReportView() {
 
   const standardSpecPoles = useMemo(() => {
     try {
-      const dataTaper = STANDARD_POLE_DATA?.tapered || STANDARD_POLE_DATA?.taper || {};
+      const dataTaper =
+        STANDARD_POLE_DATA?.tapered || STANDARD_POLE_DATA?.taper || {};
       const poleType = (taperPoleStandard?.poleType || "IA").toUpperCase();
       const rawGroundPos =
-        taperPoleStandard?.groundPosition || condition?.groundPosition || "onGL";
+        taperPoleStandard?.groundPosition ||
+        condition?.groundPosition ||
+        "onGL";
       const groundPos =
         taperPoleStandard?.installationPole === "embedment" ||
         condition?.installationPole === "embedment" ||
@@ -601,11 +711,13 @@ export function ReportView() {
   }, [taperPoleStandard]);
 
   const straightPoleStandard = useMemo(() => {
-    if (reportData?.straightPoleStandard) return reportData.straightPoleStandard;
+    if (reportData?.straightPoleStandard)
+      return reportData.straightPoleStandard;
     try {
       return (
         JSON.parse(
-          sessionStorage.getItem(`${projectType}_straightPoleStandard`) || "null",
+          sessionStorage.getItem(`${projectType}_straightPoleStandard`) ||
+            "null",
         ) || {}
       );
     } catch {
@@ -617,7 +729,11 @@ export function ReportView() {
   const results = useMemo(() => {
     const official = effectiveOfficialReport;
     const isOldJil = (() => {
-      const std = String(reportData?.condition?.designStandard || reportData?.condition?.standard || "").toLowerCase();
+      const std = String(
+        reportData?.condition?.designStandard ||
+          reportData?.condition?.standard ||
+          "",
+      ).toLowerCase();
       return (
         (std.includes("jil") ||
           std.includes("lighting") ||
@@ -633,7 +749,8 @@ export function ReportView() {
         ? official.specifications
         : official?.sections && official.sections.length > 0
           ? official.sections
-          : official?.geometry?.stepPoles && official.geometry.stepPoles.length > 0
+          : official?.geometry?.stepPoles &&
+              official.geometry.stepPoles.length > 0
             ? official.geometry.stepPoles.map((sp, idx) => ({
                 name: sp.name || `Pole ${idx + 1}`,
                 material:
@@ -642,15 +759,30 @@ export function ReportView() {
                     : sp.material) ||
                   sp.materialName ||
                   "STK400",
-                lowerDiameter: sp.diameterLowerMm || sp.lowerDiameterMm || sp.lowerDiameter,
-                upperDiameter: sp.diameterUpperMm || sp.upperDiameterMm || sp.upperDiameter,
-                lowerThickness: sp.thicknessLowerMm || sp.thicknessMm || sp.lowerThickness,
-                upperThickness: sp.thicknessUpperMm || sp.upperThicknessMm || sp.thicknessMm || sp.upperThickness,
+                lowerDiameter:
+                  sp.diameterLowerMm || sp.lowerDiameterMm || sp.lowerDiameter,
+                upperDiameter:
+                  sp.diameterUpperMm || sp.upperDiameterMm || sp.upperDiameter,
+                lowerThickness:
+                  sp.thicknessLowerMm || sp.thicknessMm || sp.lowerThickness,
+                upperThickness:
+                  sp.thicknessUpperMm ||
+                  sp.upperThicknessMm ||
+                  sp.thicknessMm ||
+                  sp.upperThickness,
                 sectionModulus: sp.sectionModulusCm3 || sp.sectionModulus,
                 momentInertia: sp.momentOfInertiaCm4 || sp.momentInertia,
                 radiusGyration: sp.radiusOfGyrationCm || sp.radiusGyration,
-                sectionArea: sp.crossSectionAreaCm2 || sp.crossSectionalAreaCm2 || sp.crossSectionArea || sp.sectionArea,
-                crossSectionArea: sp.crossSectionAreaCm2 || sp.crossSectionalAreaCm2 || sp.crossSectionArea || sp.sectionArea,
+                sectionArea:
+                  sp.crossSectionAreaCm2 ||
+                  sp.crossSectionalAreaCm2 ||
+                  sp.crossSectionArea ||
+                  sp.sectionArea,
+                crossSectionArea:
+                  sp.crossSectionAreaCm2 ||
+                  sp.crossSectionalAreaCm2 ||
+                  sp.crossSectionArea ||
+                  sp.sectionArea,
                 unitWeightKgM: sp.unitWeightKgM || sp.unitWeight,
                 zHeight: sp.zHeightMm || sp.zHeight,
                 heightSection: sp.lengthMm || sp.heightSection,
@@ -660,7 +792,8 @@ export function ReportView() {
                 combinedStress: sp.combinedStress,
                 safetyRatio: sp.safetyRatio || sp.safetyFactor,
               }))
-            : standardSpecPoles && standardSpecPoles.length > (reportData?.results?.length || 0)
+            : standardSpecPoles &&
+                standardSpecPoles.length > (reportData?.results?.length || 0)
               ? standardSpecPoles.map((sp, idx) => ({
                   ...(reportData?.results?.[idx] || {}),
                   ...sp,
@@ -682,24 +815,73 @@ export function ReportView() {
         if (!r) return {};
         const isArmRow = r.kind === "arm";
         // For arm rows, specPole/sectionItem lookup is for poles only (by pole index), skip for arms
-        const sectionItem = !isArmRow ? (official?.sections?.[idx] || null) : null;
-        const specPole = !isArmRow ? (standardSpecPoles?.[idx] || null) : null;
+        const sectionItem = !isArmRow
+          ? official?.sections?.[idx] || null
+          : null;
+        const specPole = !isArmRow ? standardSpecPoles?.[idx] || null : null;
         return {
           ...r,
           // Preserve kind so LightingPoleReportContent can split pole vs arm rows
           kind: r.kind || "pole",
-          name: r.name || r.poleName || sectionItem?.poleName || specPole?.name || (isArmRow ? `アーム-${idx + 1}` : `Pole-${idx + 1}`),
-          material: r.materialName || r.material || sectionItem?.materialName || specPole?.material || "STK400",
+          name:
+            r.name ||
+            r.poleName ||
+            sectionItem?.poleName ||
+            specPole?.name ||
+            (isArmRow ? `アーム-${idx + 1}` : `Pole-${idx + 1}`),
+          material:
+            r.materialName ||
+            r.material ||
+            sectionItem?.materialName ||
+            specPole?.material ||
+            "STK400",
           // Arm rows may use r.diameter / r.thickness (from specStandardPole.json field names)
-          lowerDiameter: r.diameterMm ?? r.lowerDiameter ?? r.diameter ?? sectionItem?.diameterMm ?? (specPole?.lowerDiameter ? Number(specPole.lowerDiameter) : null),
-          lowerThickness: r.thicknessMm ?? r.lowerThickness ?? r.thickness ?? sectionItem?.thicknessMm ?? (specPole?.lowerThickness ? Number(specPole.lowerThickness) : null),
-          sectionModulus: r.sectionModulusCm3 ?? r.sectionModulus ?? sectionItem?.sectionModulusCm3 ?? (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
-          sectionModulusCm3: r.sectionModulusCm3 ?? sectionItem?.sectionModulusCm3 ?? (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
-          momentInertia: r.momentOfInertiaCm4 ?? r.momentInertia ?? (specPole?.momentInertia ? Number(specPole.momentInertia) : null),
-          radiusGyration: r.radiusOfGyrationCm ?? r.radiusGyration ?? (specPole?.radiusGyration ? Number(specPole.radiusGyration) : null),
-          sectionArea: r.crossSectionAreaCm2 ?? r.crossSectionalAreaCm2 ?? r.crossSectionArea ?? r.sectionArea ?? (specPole?.sectionArea ? Number(specPole.sectionArea) : null),
-          crossSectionArea: r.crossSectionAreaCm2 ?? r.crossSectionalAreaCm2 ?? r.crossSectionArea ?? r.sectionArea ?? (specPole?.sectionArea ? Number(specPole.sectionArea) : null),
-          fixLoad: r.unitWeightKgM ?? r.unitWeight ?? r.fixLoad ?? (specPole?.unitWeight ? Number(specPole.unitWeight) : null),
+          lowerDiameter:
+            r.diameterMm ??
+            r.lowerDiameter ??
+            r.diameter ??
+            sectionItem?.diameterMm ??
+            (specPole?.lowerDiameter ? Number(specPole.lowerDiameter) : null),
+          lowerThickness:
+            r.thicknessMm ??
+            r.lowerThickness ??
+            r.thickness ??
+            sectionItem?.thicknessMm ??
+            (specPole?.lowerThickness ? Number(specPole.lowerThickness) : null),
+          sectionModulus:
+            r.sectionModulusCm3 ??
+            r.sectionModulus ??
+            sectionItem?.sectionModulusCm3 ??
+            (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
+          sectionModulusCm3:
+            r.sectionModulusCm3 ??
+            sectionItem?.sectionModulusCm3 ??
+            (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
+          momentInertia:
+            r.momentOfInertiaCm4 ??
+            r.momentInertia ??
+            (specPole?.momentInertia ? Number(specPole.momentInertia) : null),
+          radiusGyration:
+            r.radiusOfGyrationCm ??
+            r.radiusGyration ??
+            (specPole?.radiusGyration ? Number(specPole.radiusGyration) : null),
+          sectionArea:
+            r.crossSectionAreaCm2 ??
+            r.crossSectionalAreaCm2 ??
+            r.crossSectionArea ??
+            r.sectionArea ??
+            (specPole?.sectionArea ? Number(specPole.sectionArea) : null),
+          crossSectionArea:
+            r.crossSectionAreaCm2 ??
+            r.crossSectionalAreaCm2 ??
+            r.crossSectionArea ??
+            r.sectionArea ??
+            (specPole?.sectionArea ? Number(specPole.sectionArea) : null),
+          fixLoad:
+            r.unitWeightKgM ??
+            r.unitWeight ??
+            r.fixLoad ??
+            (specPole?.unitWeight ? Number(specPole.unitWeight) : null),
         };
       });
     }
@@ -715,7 +897,10 @@ export function ReportView() {
         upperThickness: num(r.upperThickness ?? specPole?.upperThickness, 4),
         sectionModulus: num(r.sectionModulus ?? specPole?.sectionModulus, 30),
         sectionArea: num(r.sectionArea ?? specPole?.sectionArea, 15),
-        crossSectionArea: num(r.crossSectionArea || r.sectionArea || specPole?.sectionArea, 15),
+        crossSectionArea: num(
+          r.crossSectionArea || r.sectionArea || specPole?.sectionArea,
+          15,
+        ),
         momentInertia: num(r.momentInertia ?? specPole?.momentInertia, 100),
         radiusGyration: num(r.radiusGyration ?? specPole?.radiusGyration, 3.5),
         fixLoad: num(r.fixLoad ?? specPole?.unitWeight, 50),
@@ -777,6 +962,7 @@ export function ReportView() {
   const resultsArm = reportData?.resultsArm || [];
   const [editedCover, setEditedCover] = useState(null);
   const [showEditCoverModal, setShowEditCoverModal] = useState(false);
+  const [editingCoverField, setEditingCoverField] = useState(null);
 
   const sessionCover = useMemo(() => {
     try {
@@ -801,7 +987,7 @@ export function ReportView() {
         (c.calculationNumber && String(c.calculationNumber).trim()) ||
         (c.reportNumber && String(c.reportNumber).trim()) ||
         (c.title2 && String(c.title2).trim()) ||
-        (c.coverTopText && String(c.coverTopText).trim())
+        (c.coverTopText && String(c.coverTopText).trim()),
       );
     };
 
@@ -814,9 +1000,12 @@ export function ReportView() {
     const validCandidate =
       (editedCover && hasValidTitles(editedCover) ? editedCover : null) ||
       (sessionCover && hasValidTitles(sessionCover) ? sessionCover : null) ||
-      (reportData?.cover && hasValidTitles(reportData.cover) ? reportData.cover : null) ||
+      (reportData?.cover && hasValidTitles(reportData.cover)
+        ? reportData.cover
+        : null) ||
       (serverCover && hasValidTitles(serverCover) ? serverCover : null) ||
-      (effectiveOfficialReport?.cover && hasValidTitles(effectiveOfficialReport.cover)
+      (effectiveOfficialReport?.cover &&
+      hasValidTitles(effectiveOfficialReport.cover)
         ? effectiveOfficialReport.cover
         : null) ||
       (effectiveOfficialReport?.reportHeader &&
@@ -856,17 +1045,35 @@ export function ReportView() {
       "";
 
     if (isProjectTools) {
+      const src = editedCover || sessionCover || reportData?.cover || {};
+      const pick = (key, fallback = "") =>
+        src[key] !== undefined
+          ? src[key]
+          : sessionCover?.[key] !== undefined
+            ? sessionCover[key]
+            : reportData?.cover?.[key] !== undefined
+              ? reportData.cover[key]
+              : fallback;
+
       return {
         ...normalized,
-        projectName: sessionCover?.projectName || reportData?.cover?.projectName || "",
-        title1: sessionCover?.title1 || reportData?.cover?.title1 || "",
-        calculationNumber: sessionCover?.calculationNumber || reportData?.cover?.calculationNumber || "",
-        reportNumber: sessionCover?.reportNumber || reportData?.cover?.reportNumber || "",
-        companyName: sessionCover?.companyName || reportData?.cover?.companyName || "",
-        date: sessionCover?.date || reportData?.cover?.date || "",
-        managementCode: sessionCover?.managementCode || reportData?.cover?.managementCode || "",
-        coverTopText: sessionCover?.coverTopText || reportData?.cover?.coverTopText || "",
-        coverBottomText: sessionCover?.coverBottomText || reportData?.cover?.coverBottomText || "",
+        projectName: pick("projectName", ""),
+        title1: pick("title1", pick("projectName", "")),
+        calculationNumber: pick("calculationNumber", pick("reportNumber", "")),
+        reportNumber: pick("reportNumber", pick("calculationNumber", "")),
+        companyName: pick("companyName", ""),
+        date: pick("date", ""),
+        managementCode: pick("managementCode", ""),
+        coverTopText: pick("coverTopText", pick("title2", "")),
+        title2: pick("title2", pick("coverTopText", "")),
+        coverBottomText: pick("coverBottomText", pick("title3", "")),
+        title3: pick("title3", pick("coverBottomText", "")),
+        brandType: pick("brandType", "ys"),
+        isSavedToDb: Boolean(
+          editedCover?.isSavedToDb ??
+            sessionCover?.isSavedToDb ??
+            reportData?.cover?.isSavedToDb,
+        ),
       };
     }
 
@@ -891,13 +1098,16 @@ export function ReportView() {
   const condition = useMemo(() => {
     const cond = { ...(reportData?.condition || {}) };
     if (parentRequest?.designConditions?.standard) {
-      const stdCode = resolveDesignStandardCode(parentRequest.designConditions.standard);
+      const stdCode = resolveDesignStandardCode(
+        parentRequest.designConditions.standard,
+      );
       if (stdCode) {
         cond.designStandard = stdCode;
       }
     }
     if (taperPoleStandard?.poleType) {
-      cond.standardPoleType = cond.standardPoleType || taperPoleStandard.poleType;
+      cond.standardPoleType =
+        cond.standardPoleType || taperPoleStandard.poleType;
       cond.taperPoleStandard = cond.taperPoleStandard || taperPoleStandard;
     }
     return cond;
@@ -957,7 +1167,10 @@ export function ReportView() {
       try {
         const payload = buildReportHeaderPayload(normalizedCover);
         saveReportHeader(reqId, draftId, payload).catch((err) => {
-          console.debug("[ReportView] saveReportHeader background error:", err?.message);
+          console.debug(
+            "[ReportView] saveReportHeader background error:",
+            err?.message,
+          );
         });
       } catch (err) {
         console.debug("[ReportView] saveReportHeader error:", err);
@@ -965,6 +1178,47 @@ export function ReportView() {
     }
 
     setShowEditCoverModal(false);
+  };
+
+  const handleSaveSingleCoverField = (field, rawVal) => {
+    const val = typeof rawVal === "string" ? rawVal.trim() : rawVal ?? "";
+    const nextCover = { ...cover };
+
+    if (field === "calculationNumber") {
+      const cleanNo = val.replace(/^no\.?\s*/i, "");
+      nextCover.calculationNumber = cleanNo;
+      nextCover.reportNumber = cleanNo;
+    } else if (field === "title1") {
+      nextCover.title1 = val;
+      nextCover.projectName = val;
+    } else if (field === "title2") {
+      nextCover.title2 = val;
+      nextCover.coverTopText = val;
+    } else if (field === "title3") {
+      nextCover.title3 = val;
+      nextCover.coverBottomText = val;
+    } else if (field === "date") {
+      nextCover.date = val;
+    }
+
+    setEditedCover(nextCover);
+    try {
+      sessionStorage.setItem(`${projectType}_cover`, JSON.stringify(nextCover));
+      const snap = JSON.parse(
+        sessionStorage.getItem(`${projectType}_reportSnapshot`) || "{}",
+      );
+      const updatedSnap = {
+        ...snap,
+        ...(reportData || {}),
+        cover: nextCover,
+      };
+      sessionStorage.setItem(
+        `${projectType}_reportSnapshot`,
+        JSON.stringify(updatedSnap),
+      );
+    } catch (e) {
+      console.error("Failed to persist single cover field update:", e);
+    }
   };
 
   const onBackCalculation = () => {
@@ -1030,7 +1284,6 @@ export function ReportView() {
       navigate("/projects");
     }, 1200);
   };
-
 
   const poleTypeStandard = useMemo(() => {
     if (reportData?.poleTypeStandard) return reportData.poleTypeStandard;
@@ -1130,6 +1383,15 @@ export function ReportView() {
 
   // Skematik murni dipetakan dari data inputan aktif pengguna (Custom & Standard)
   const schematicParams = useMemo(() => {
+    const resolvedGroundPosition =
+      taperPoleStandard?.installationPole === "embedment" ||
+      condition?.installationPole === "embedment" ||
+      condition?.groundPosition === "embedment"
+        ? "embedment"
+        : taperPoleStandard?.groundPosition ||
+          condition?.groundPosition ||
+          undefined;
+
     return mapInputToSchematicParameters({
       poles: livePoles,
       arms: liveArms,
@@ -1137,6 +1399,7 @@ export function ReportView() {
       overheadWires: liveOverheadWires,
       condition,
       poleConfig: livePoleConfig,
+      groundPosition: resolvedGroundPosition,
       taperPoleStandard,
     });
   }, [
@@ -1175,30 +1438,52 @@ export function ReportView() {
   const lastRequestedStandardIdRef = useRef("");
   useEffect(() => {
     if (!schematicParams || !isReady || !schematicParams.isSupported) return;
-    if (
-      schematicData?.generatedSvg &&
-      schematicData?.standardId === schematicParams.standardId
-    ) {
-      return;
-    }
-    const isStandardChanged = Boolean(
-      schematicData?.standardId &&
-      schematicData.standardId !== schematicParams.standardId,
-    );
+    // Always hydrate this page's fresh iframe once per standardId so the
+    // SVG-Edit modal displays the exact pole currently shown in the report
+    // (instead of the iframe's default starter drawing).
     if (lastRequestedStandardIdRef.current === schematicParams.standardId)
       return;
     lastRequestedStandardIdRef.current = schematicParams.standardId;
 
+    const isStandardChanged = Boolean(
+      schematicData?.standardId &&
+      schematicData.standardId !== schematicParams.standardId,
+    );
+    const shouldPreserveManualEdit =
+      !isStandardChanged && Boolean(schematicData?.editedSvg);
+
     sendParameters(schematicParams.payload, {
       standardId: schematicParams.standardId,
       replaceManualEdit: isStandardChanged,
+      preserveManualEdit: shouldPreserveManualEdit,
     });
   }, [isReady, schematicParams, schematicData, sendParameters]);
 
   const handleEditSchematic = useCallback(() => {
+    if (
+      schematicParams?.isSupported &&
+      isReady &&
+      lastRequestedStandardIdRef.current !== schematicParams.standardId
+    ) {
+      lastRequestedStandardIdRef.current = schematicParams.standardId;
+      sendParameters(schematicParams.payload, {
+        standardId: schematicParams.standardId,
+        replaceManualEdit: false,
+        preserveManualEdit: Boolean(schematicData?.editedSvg),
+      });
+      setIsEditorOpen(true);
+      setTimeout(() => openEditor(), 250);
+      return;
+    }
     setIsEditorOpen(true);
     openEditor();
-  }, [openEditor]);
+  }, [
+    isReady,
+    openEditor,
+    schematicData?.editedSvg,
+    schematicParams,
+    sendParameters,
+  ]);
 
   const handleRegenerateSchematic = useCallback(() => {
     if (schematicParams) {
@@ -1244,9 +1529,16 @@ export function ReportView() {
           condition?.windPressureNM2 ??
           Math.round(
             0.5 *
-              Number(condition?.designAirDensity || condition?.airDensity || 1.23) *
-              Math.pow(Number(condition?.designWindSpeed || condition?.windSpeed || 60), 2) *
-              10
+              Number(
+                condition?.designAirDensity || condition?.airDensity || 1.23,
+              ) *
+              Math.pow(
+                Number(
+                  condition?.designWindSpeed || condition?.windSpeed || 60,
+                ),
+                2,
+              ) *
+              10,
           ) / 10,
         allowableStressNMm2:
           effectiveOfficialReport?.allowableStressNMm2 ??
@@ -1266,6 +1558,9 @@ export function ReportView() {
       schematicUnsupportedReason: schematicParams?.unsupportedReason ?? null,
       onEditSchematic: handleEditSchematic,
       onRegenerateSchematic: handleRegenerateSchematic,
+      onEditCoverField: !isReadOnly
+        ? (field) => setEditingCoverField(field)
+        : null,
     };
 
     return (
@@ -1333,9 +1628,9 @@ export function ReportView() {
 
   // ── Report view ──
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="w-full max-w-[1440px] mx-auto min-h-screen bg-gray-50">
       {/* Navigation bar — hidden on print */}
-      <div className="bg-white print:hidden sticky top-[64px] z-30 shadow-sm border-b border-[#0d3b66]">
+      <div className="print:hidden border-b border-[#0d3b66]">
         <div className="mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto scrollbar-none">
             {/* Back Buttons */}
@@ -1357,8 +1652,12 @@ export function ReportView() {
                     title="Back to Project Detail"
                   >
                     <ArrowLeft className="w-4 h-4 shrink-0" />
-                    <span className="hidden xl:inline">Back to Project Detail</span>
-                    <span className="hidden sm:inline xl:hidden">Project Detail</span>
+                    <span className="hidden xl:inline">
+                      Back to Project Detail
+                    </span>
+                    <span className="hidden sm:inline xl:hidden">
+                      Project Detail
+                    </span>
                     <span className="sm:hidden">Back</span>
                   </button>
 
@@ -1381,6 +1680,16 @@ export function ReportView() {
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               {isProjectTools ? (
                 <>
+                  {cover?.isSavedToDb && (
+                    <span
+                      className="h-9 px-3 text-xs sm:text-sm bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg flex items-center gap-1.5 whitespace-nowrap shrink-0 font-medium"
+                      title="Saved to Database"
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                      <span className="hidden sm:inline">Saved</span>
+                    </span>
+                  )}
+
                   <button
                     onClick={handlePrint}
                     title="Export PDF"
@@ -1390,18 +1699,6 @@ export function ReportView() {
                     <span className="hidden sm:inline">Export to PDF</span>
                     <span className="sm:hidden">PDF</span>
                   </button>
-
-                  {/* Hidden for now: Save Draft button
-                  <button
-                    type="button"
-                    onClick={() => setShowSaveDraftModal(true)}
-                    title="Save Draft"
-                    className="h-9 px-3.5 sm:px-5 text-xs sm:text-sm bg-gradient-to-r from-[#0d3b66] to-[#1a5a92] text-white rounded-lg hover:brightness-105 transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer font-medium"
-                  >
-                    <Save className="w-4 h-4 shrink-0" />
-                    <span>Save Draft</span>
-                  </button>
-                  */}
                 </>
               ) : (
                 <>
@@ -1412,8 +1709,12 @@ export function ReportView() {
                       className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded-lg hover:bg-blue-50 transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                     >
                       <FileEdit className="w-4 h-4 text-[#0d3b66] shrink-0" />
-                      <span className="hidden xl:inline">Edit Cover Information</span>
-                      <span className="hidden md:inline xl:hidden">Edit Cover</span>
+                      <span className="hidden xl:inline">
+                        Edit Cover Information
+                      </span>
+                      <span className="hidden md:inline xl:hidden">
+                        Edit Cover
+                      </span>
                       <span className="md:hidden">Cover</span>
                     </button>
                   )}
@@ -1436,7 +1737,9 @@ export function ReportView() {
                     >
                       <SendHorizontal className="w-4 h-4 shrink-0" />
                       <span className="hidden xl:inline">Ready for Check</span>
-                      <span className="hidden md:inline xl:hidden">Ready for Check</span>
+                      <span className="hidden md:inline xl:hidden">
+                        Ready for Check
+                      </span>
                       <span className="md:hidden">Ready</span>
                     </button>
                   )}
@@ -1501,6 +1804,26 @@ export function ReportView() {
         onOpenEditor={openEditor}
         onReset={handleRegenerateSchematic}
         isEdited={Boolean(schematicData?.editedSvg)}
+      />
+
+      {/* Single-Field Quick Edit Modal for Cover Page pencil triggers */}
+      <CoverFieldEditModal
+        field={editingCoverField}
+        initialValue={
+          editingCoverField === "calculationNumber"
+            ? cover?.calculationNumber || cover?.reportNumber || ""
+            : editingCoverField === "title1"
+              ? cover?.title1 || cover?.projectName || ""
+              : editingCoverField === "title2"
+                ? cover?.title2 || cover?.coverTopText || ""
+                : editingCoverField === "title3"
+                  ? cover?.title3 || cover?.coverBottomText || ""
+                  : editingCoverField === "date"
+                    ? cover?.date || ""
+                    : ""
+        }
+        onClose={() => setEditingCoverField(null)}
+        onSave={handleSaveSingleCoverField}
       />
 
       {/* Cover Form Modal for editing report cover information */}

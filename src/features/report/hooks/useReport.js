@@ -246,21 +246,32 @@ export function useReport(paramProjectType) {
 
     let cover;
     if (isProjectTools) {
-      cover = {
-        reportNumber: "",
-        calculationNumber: "",
-        managementCode: "",
-        title1: "",
-        projectName: "",
-        title2: "",
-        coverTopText: "",
-        title3: "",
-        coverBottomText: "",
-        client: "",
-        author: "",
-        companyName: "",
-        date: "",
-      };
+      if (coverOverride && typeof coverOverride === "object") {
+        const normalizedOverride = normalizeCover(coverOverride);
+        cover = {
+          ...normalizedOverride,
+          brandType: coverOverride.brandType === "yp" ? "yp" : "ys",
+          isSavedToDb: Boolean(coverOverride.isSavedToDb),
+        };
+      } else {
+        cover = {
+          reportNumber: "",
+          calculationNumber: "",
+          managementCode: "",
+          title1: "",
+          projectName: "",
+          title2: "",
+          coverTopText: "",
+          title3: "",
+          coverBottomText: "",
+          client: "",
+          author: "",
+          companyName: "",
+          date: "",
+          brandType: "ys",
+          isSavedToDb: false,
+        };
+      }
     } else {
       const contextualDefaults = getContextualCoverDefaults(
         projectType,

@@ -525,7 +525,10 @@ export default function Layout() {
         </main>
       </div>
 
-      {!isProjectTools && <ScrollToTopButton />}
+      {(/^\/project-tools\/(structural|report)(\/|$)/.test(location.pathname) ||
+        /^\/project-tools\/[^/]+\/(structural|pole|report)(\/|$)/.test(
+          location.pathname,
+        )) && <ScrollToTopButton />}
     </div>
   );
 }

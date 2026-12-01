@@ -4,7 +4,7 @@ import { Helmet } from "react-helmet";
 export default function ReportPage() {
   return (
     <>
-      <div className="flex flex-col min-h-screen">
+      <div className="flex flex-col w-full max-w-[1440px] mx-auto min-h-screen">
         <Helmet>
           <title>Report - KORI BALI</title>
           <meta

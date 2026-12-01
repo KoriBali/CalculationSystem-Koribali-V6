@@ -47,6 +47,7 @@ export function useSchematicBridge({
   });
 
   const lastRequestIdRef = useRef("");
+  const preserveManualEditRef = useRef(false);
   const generatingTimeoutRef = useRef(null);
   const targetOrigin = (() => {
     try {
@@ -89,12 +90,20 @@ export function useSchematicBridge({
 
   // Command: SET_PARAMETERS
   const sendParameters = useCallback(
-    (payload, { standardId = null, replaceManualEdit = false } = {}) => {
+    (
+      payload,
+      {
+        standardId = null,
+        replaceManualEdit = false,
+        preserveManualEdit = false,
+      } = {},
+    ) => {
       const reqId =
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       lastRequestIdRef.current = reqId;
+      preserveManualEditRef.current = Boolean(preserveManualEdit);
       setIsGenerating(true);
       setError(null);
 
@@ -255,7 +264,9 @@ export function useSchematicBridge({
               isStale,
               isBlocked,
               blockedMessage: payload?.message || null,
-              ...(cleanSvg && !isBlocked ? { editedSvg: null } : {}),
+              ...(cleanSvg && !isBlocked && !preserveManualEditRef.current
+                ? { editedSvg: null }
+                : {}),
             }));
           } catch (err) {
             console.error("[SchematicBridge] Generated SVG validation error:", err);

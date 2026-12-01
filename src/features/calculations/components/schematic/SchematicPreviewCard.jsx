@@ -14,6 +14,7 @@ export function SchematicPreviewCard({
   isReady = true,
   isSupported = true,
   unsupportedMessage = null,
+  headerActions = null,
 }) {
   // Validate, parse, and auto-crop SVG markup for a tight, high-clarity preview
   const sanitizedSvgContent = useMemo(() => {
@@ -86,7 +87,7 @@ export function SchematicPreviewCard({
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden shadow-xs">
       {/* ── Header (Matches Calculation Results header design with live loading status) ── */}
-      <div className="px-6 py-4 hp:px-4 hp:py-3 flex items-center justify-between gap-3 hp:gap-2 border-b border-gray-200">
+      <div className="px-6 py-4 hp:px-4 hp:py-3 flex flex-wrap items-center justify-between gap-3 hp:gap-2 border-b border-gray-200">
         <div className="flex items-center gap-3 hp:gap-2">
           <div
             className={`p-2 hp:p-1.5 rounded shrink-0 border transition-colors ${
@@ -108,13 +109,17 @@ export function SchematicPreviewCard({
           </div>
         </div>
 
-        {/* Live Loading Badge */}
-        {isGenerating && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 animate-pulse">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-            <span>Updating drawing...</span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Live Loading Badge */}
+          {isGenerating && (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 animate-pulse">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              <span>Updating drawing...</span>
+            </div>
+          )}
+
+          {headerActions}
+        </div>
       </div>
 
       {/* ── Schematic Drawing Content Area ── */}

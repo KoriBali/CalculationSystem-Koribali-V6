@@ -17,6 +17,7 @@ export default function LightingPoleReport({
   schematicUnsupportedReason = null,
   onEditSchematic,
   onRegenerateSchematic,
+  onEditCoverField,
   officialReport,
 }) {
   // 1. blocks memo
@@ -74,6 +75,7 @@ export default function LightingPoleReport({
         schematicUnsupportedReason={schematicUnsupportedReason}
         onEditSchematic={onEditSchematic}
         onRegenerateSchematic={onRegenerateSchematic}
+        onEditCoverField={onEditCoverField}
       />
     </div>
   );

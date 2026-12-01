@@ -152,14 +152,14 @@ export default function OpeningFormView() {
 
         <div className={isProjectTools ? "w-full" : "flex-1 rounded-t-2xl hp:rounded-t-xl bg-gray-50"}>
           {isProjectTools ? (
-            <div className="w-full max-w-[1440px] mx-auto pt-0 px-2">
+            <div className="w-full max-w-[1440px] mx-auto pt-0">
               <ProjectToolsFlowHeader currentStep="opening" />
             </div>
           ) : (
             <HeaderCalculationPage />
           )}
 
-          <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8 px-2">
+          <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
             {/* ── Opening configuration (Opening Type + Detail) ── */}
             <div
               className="

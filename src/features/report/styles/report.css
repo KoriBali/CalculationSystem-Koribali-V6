@@ -58,6 +58,37 @@
   box-sizing: border-box;
 }
 
+.page-cover .cover-footer-code {
+  position: absolute;
+  right: 15mm;
+  bottom: 11mm;
+  font-size: 9pt;
+  line-height: 1;
+  color: #000;
+  white-space: nowrap;
+}
+
+/* Inline pencil edit trigger on cover page (screen only — never printed) */
+.cover-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cover-edit-btn:hover {
+  color: #0d3b66;
+  background: #eef2f6;
+  border-color: #cbd5e1;
+}
+
 /* ===== Cover Page ===== */
 .cover-row-1 {
   font-size: 12pt;
@@ -417,6 +448,10 @@
     display: none !important;
   }
 
+  .cover-edit-btn {
+    display: none !important;
+  }
+
   /* .page-content-border {
     border: none;
   } */
@@ -449,10 +484,17 @@
 .old-lighting-pole-report .measure-block *,
 .old-lighting-pole-report .tables-pages,
 .old-lighting-pole-report .tables-pages *,
-.old-lighting-pole-report .page-header,
 .old-lighting-pole-report .latin,
 .old-lighting-pole-report .jp {
   font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
+}
+
+/* Khusus No. report, footer kode cover, & header halaman P-x menggunakan Times New Roman murni */
+.old-lighting-pole-report .page-header,
+.old-lighting-pole-report .page-header *,
+.old-lighting-pole-report .page-cover .cover-calc-no,
+.old-lighting-pole-report .page-cover .cover-footer-code {
+  font-family: "Times New Roman", serif !important;
 }
 
 /* Schematic SVG Drawing: Restore original clean CAD / Gothic sans-serif style */
@@ -482,10 +524,16 @@
   .old-lighting-pole-report .page1-content *,
   .old-lighting-pole-report .tables-pages,
   .old-lighting-pole-report .tables-pages *,
-  .old-lighting-pole-report .page-header,
   .old-lighting-pole-report .latin,
   .old-lighting-pole-report .jp {
     font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
+  }
+
+  .old-lighting-pole-report .page-header,
+  .old-lighting-pole-report .page-header *,
+  .old-lighting-pole-report .page-cover .cover-calc-no,
+  .old-lighting-pole-report .page-cover .cover-footer-code {
+    font-family: "Times New Roman", serif !important;
   }
 
   .schematic-svg-container svg,

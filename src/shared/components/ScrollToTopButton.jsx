@@ -1,9 +1,17 @@
-import { useScrollDirection } from "../../hooks/useScrollDirection";
+import { useState, useEffect } from "react";
 import { ChevronUp } from "lucide-react";
 
 export function ScrollToTopButton() {
-  const scrollDirection = useScrollDirection();
-  const isVisible = scrollDirection === "down";
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsVisible(window.scrollY > 250);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const scrollToTop = () => {
     window.scrollTo({
@@ -14,13 +22,17 @@ export function ScrollToTopButton() {
 
   return (
     <button
+      type="button"
       onClick={scrollToTop}
       aria-label="Scroll to top"
-      className={`fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-[60] flex items-center justify-center w-12 h-12 bg-[#0d3b66] text-white border border-white/20 rounded-full shadow-xl hover:bg-[#154c80] hover:scale-110 active:scale-95 transition-all duration-300 ease-in-out ${
-        isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10 pointer-events-none"
+      title="Back to top"
+      className={`print:hidden fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-[60] flex items-center justify-center w-11 h-11 bg-[#0d3b66] text-white border border-white/20 rounded-full shadow-xl hover:bg-[#154c80] hover:scale-105 active:scale-95 transition-all duration-300 ease-in-out cursor-pointer ${
+        isVisible
+          ? "opacity-100 translate-y-0"
+          : "opacity-0 translate-y-10 pointer-events-none"
       }`}
     >
-      <ChevronUp className="w-6 h-6" />
+      <ChevronUp className="w-5 h-5" />
     </button>
   );
 }
