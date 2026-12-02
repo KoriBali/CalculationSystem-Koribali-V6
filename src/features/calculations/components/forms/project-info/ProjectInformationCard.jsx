@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   Search,
   Database,
@@ -41,8 +41,9 @@ const LABEL_CLASS = "block text-xs font-medium text-gray-700 mb-1 sm:mb-1.5";
  * ProjectInformationCard
  * Section Project Information di bawah Structural Schematic Preview.
  * - Pencarian wajib 2 input: Project No & History No (tarik data dari Salesforce via BE).
- * - Menampilkan 15 field editable + pilihan Brand Type (YS / YP) dengan gambar logo.
- * - Menyediakan aksi Save ke Database dan Generate Report.
+ * - Menampilkan field editable Project Information + pilihan Brand Type (YS / YP) dengan gambar logo.
+ * - Region / Author / Responsible Department disembunyikan dengan nilai default A - S - G.
+ * - Menyediakan aksi Generate Report.
  */
 export function ProjectInformationCard({
   sectionRef = null,
@@ -60,6 +61,7 @@ export function ProjectInformationCard({
   onGenerateReport,
   onClearProject,
 }) {
+  const formFieldsRef = useRef(null);
   const [searchProjectNo, setSearchProjectNo] = useState(
     projectInfo?.projectNo || "",
   );
@@ -82,7 +84,7 @@ export function ProjectInformationCard({
         projectNo: !pNo,
         historyNo: !hNo,
         message:
-          "Both Project No and History No are required to fetch project data.",
+          "Both Project No. (PJNO) and History No. are required to get data from Salesforce.",
       });
       return;
     }
@@ -92,7 +94,15 @@ export function ProjectInformationCard({
       historyNo: false,
       message: "",
     });
-    await onFetchProject?.({ projectNo: pNo, historyNo: hNo });
+    const isFound = await onFetchProject?.({ projectNo: pNo, historyNo: hNo });
+    if (isFound) {
+      setTimeout(() => {
+        formFieldsRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 80);
+    }
   };
 
   const handleReset = () => {
@@ -120,10 +130,11 @@ export function ProjectInformationCard({
           </div>
           <div>
             <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
-              Project Information
+              Salesforce Data
             </h2>
             <p className="text-gray-500 text-xs font-normal hp:hidden">
-              Fetch project data from Salesforce using Project No and History No
+              Search and load data from Salesforce using Project No. (PJNO) and
+              History No.
             </p>
           </div>
         </div>
@@ -146,11 +157,11 @@ export function ProjectInformationCard({
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-2 rounded text-xs md:text-sm font-medium bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded text-xs md:text-sm font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 border border-red-300 shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
               title="Clear linked project information"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Clear</span>
+              <span>Clear Data</span>
             </button>
           )}
         </div>
@@ -167,7 +178,8 @@ export function ProjectInformationCard({
             {/* Input 1: Project No */}
             <div>
               <label className={LABEL_CLASS}>
-                Project No <span className="text-red-500 font-semibold">*</span>
+                Project No. (PJNO){" "}
+                <span className="text-red-500 font-semibold">*</span>
               </label>
               <input
                 type="text"
@@ -194,7 +206,8 @@ export function ProjectInformationCard({
             {/* Input 2: History No */}
             <div>
               <label className={LABEL_CLASS}>
-                History No <span className="text-red-500 font-semibold">*</span>
+                History No.{" "}
+                <span className="text-red-500 font-semibold">*</span>
               </label>
               <input
                 type="text"
@@ -218,21 +231,21 @@ export function ProjectInformationCard({
               />
             </div>
 
-            {/* Fetch Button */}
+            {/* Get from Salesforce Button */}
             <button
               type="submit"
               disabled={isFetching}
-              className="h-[38px] px-5 rounded text-xs md:text-sm font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+              className="h-[38px] px-5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isFetching ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Fetching...</span>
+                  <span>Loading...</span>
                 </>
               ) : (
                 <>
                   <Search className="w-4 h-4" />
-                  <span>Fetch Project Data</span>
+                  <span>Load Salesforce Data</span>
                 </>
               )}
             </button>
@@ -272,142 +285,49 @@ export function ProjectInformationCard({
           )}
         </form>
 
-        {/* ── STEP 2: Editable Project Information Form (Grouped Sub-Panels, Unified 4-Col Grid) ── */}
+        {/* ── STEP 2: Editable Project Information Form (Single Clean Panel, No Sub-Groups) ── */}
         {projectInfo && (
-          <div className="space-y-4">
-            {/* ── Group 1: Project & Management ── */}
-            <div className="rounded border border-gray-200 bg-gray-50/40 p-4 sm:p-5">
-              <div className="pb-2.5 mb-4 border-b border-gray-200">
-                <h3 className="text-xs font-medium text-gray-900">
-                  Project &amp; Management
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div ref={formFieldsRef} className="space-y-4 scroll-mt-20">
+            {/* Hidden Management Fields (Default: A - S - G) */}
+            <input
+              type="hidden"
+              name="region"
+              value={projectInfo.region || DEFAULT_MANAGEMENT_FIELDS.region}
+            />
+            <input
+              type="hidden"
+              name="author"
+              value={projectInfo.author || DEFAULT_MANAGEMENT_FIELDS.author}
+            />
+            <input
+              type="hidden"
+              name="responsibleDepartment"
+              value={
+                projectInfo.responsibleDepartment ||
+                DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment
+              }
+            />
+
+            <div className="rounded border border-gray-200 bg-gray-50/40 p-4 sm:p-5 space-y-5">
+              {/* 3 Main Fields (1 Row on Desktop: Received Date -> Request Subject -> Person in Charge) */}
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_1.2fr] gap-4">
                 <div>
-                  <label className={LABEL_CLASS}>Project Name</label>
+                  <label className={LABEL_CLASS}>Received Date</label>
+                  <DateInput
+                    value={
+                      projectInfo.receivedDate ?? projectInfo.requestDate ?? ""
+                    }
+                    onChange={(val) => onChangeField?.("receivedDate", val)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Request Subject</label>
                   <input
                     type="text"
                     value={projectInfo.projectName || ""}
                     onChange={(e) =>
                       onChangeField?.("projectName", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Region</label>
-                  <input
-                    type="text"
-                    value={
-                      projectInfo.region ?? DEFAULT_MANAGEMENT_FIELDS.region
-                    }
-                    onChange={(e) => onChangeField?.("region", e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Author</label>
-                  <input
-                    type="text"
-                    value={
-                      projectInfo.author ?? DEFAULT_MANAGEMENT_FIELDS.author
-                    }
-                    onChange={(e) => onChangeField?.("author", e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Responsible Department</label>
-                  <input
-                    type="text"
-                    value={
-                      projectInfo.responsibleDepartment ??
-                      DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment
-                    }
-                    onChange={(e) =>
-                      onChangeField?.("responsibleDepartment", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* ── Group 2: Client & Request Details ── */}
-            <div className="rounded border border-gray-200 bg-gray-50/40 p-4 sm:p-5">
-              <div className="pb-2.5 mb-4 border-b border-gray-200">
-                <h3 className="text-xs font-medium text-gray-900">
-                  Client &amp; Request Details
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] gap-4">
-                <div className="sm:col-span-2 xl:col-span-1">
-                  <label className={LABEL_CLASS}>Company Name</label>
-                  <input
-                    type="text"
-                    value={projectInfo.companyName || ""}
-                    onChange={(e) =>
-                      onChangeField?.("companyName", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Classification</label>
-                  <input
-                    type="text"
-                    value={projectInfo.classification || ""}
-                    onChange={(e) =>
-                      onChangeField?.("classification", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Request Type</label>
-                  <input
-                    type="text"
-                    value={projectInfo.requestType || ""}
-                    onChange={(e) =>
-                      onChangeField?.("requestType", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="lg:col-span-2 xl:col-span-1">
-                  <label className={LABEL_CLASS}>Request Date</label>
-                  <DateInput
-                    value={projectInfo.requestDate || ""}
-                    onChange={(val) => onChangeField?.("requestDate", val)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="lg:col-span-2 xl:col-span-1">
-                  <label className={LABEL_CLASS}>Requested Date</label>
-                  <DateInput
-                    value={projectInfo.requestedDate || ""}
-                    onChange={(val) => onChangeField?.("requestedDate", val)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* ── Group 3: Reception & Delivery ── */}
-            <div className="rounded border border-gray-200 bg-gray-50/40 p-4 sm:p-5">
-              <div className="pb-2.5 mb-4 border-b border-gray-200">
-                <h3 className="text-xs font-medium text-gray-900">
-                  Reception &amp; Delivery
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Reception No</label>
-                  <input
-                    type="text"
-                    value={projectInfo.receptionNo || ""}
-                    onChange={(e) =>
-                      onChangeField?.("receptionNo", e.target.value)
                     }
                     className={INPUT_CLASS}
                   />
@@ -423,132 +343,53 @@ export function ProjectInformationCard({
                     className={INPUT_CLASS}
                   />
                 </div>
-                <div>
-                  <label className={LABEL_CLASS}>Delivery Schedule</label>
-                  <DateInput
-                    value={projectInfo.deliverySchedule || ""}
-                    onChange={(val) => onChangeField?.("deliverySchedule", val)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Delivery Quantity</label>
-                  <input
-                    type="text"
-                    value={projectInfo.deliveryQuantity || ""}
-                    onChange={(e) =>
-                      onChangeField?.("deliveryQuantity", e.target.value)
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
               </div>
-            </div>
 
-            {/* ── Group 4: Brand Type (Visual Logo Selector for Report Cover) ── */}
-            <div className="rounded border border-gray-200 bg-gray-50/40 p-4 sm:p-5">
-              <div className="pb-2.5 mb-4 border-b border-gray-200">
-                <h3 className="text-xs font-medium text-gray-900">
-                  Brand Type{" "}
-                  <span className="text-xs font-normal text-gray-500">
+              {/* Company (Visual Logo Selector for Report Cover: YS / YP) */}
+              <div className="pt-4 border-t border-gray-200">
+                <label className={`${LABEL_CLASS} mb-2.5`}>
+                  Company{" "}
+                  <span className="font-normal text-gray-500">
                     (Cover Report Logo)
                   </span>
-                </h3>
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {BRAND_OPTIONS.map((brand) => {
+                    const isSelected =
+                      (projectInfo.brandType || "ys") === brand.id;
+                    return (
+                      <button
+                        key={brand.id}
+                        type="button"
+                        onClick={() => onChangeField?.("brandType", brand.id)}
+                        className={`w-full text-left p-4 rounded border transition-colors cursor-pointer flex flex-col gap-3 ${
+                          isSelected
+                            ? "border-blue-500 bg-blue-50/60 text-blue-900"
+                            : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="text-xs md:text-sm font-medium">
+                            {brand.label}
+                          </span>
+                          {isSelected ? (
+                            <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-gray-300 shrink-0" />
+                          )}
+                        </div>
+                        <div className="w-full h-14 px-3 py-2 rounded border border-gray-200 bg-white flex items-center justify-center">
+                          <img
+                            src={brand.logoSrc}
+                            alt={brand.logoAlt}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {BRAND_OPTIONS.map((brand) => {
-                  const isSelected =
-                    (projectInfo.brandType || "ys") === brand.id;
-                  return (
-                    <button
-                      key={brand.id}
-                      type="button"
-                      onClick={() => onChangeField?.("brandType", brand.id)}
-                      className={`w-full text-left p-4 rounded border transition-colors cursor-pointer flex flex-col gap-3 ${
-                        isSelected
-                          ? "border-blue-500 bg-blue-50/60 text-blue-900"
-                          : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="text-xs md:text-sm font-medium">
-                          {brand.label}
-                        </span>
-                        {isSelected ? (
-                          <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-gray-300 shrink-0" />
-                        )}
-                      </div>
-                      <div className="w-full h-14 px-3 py-2 rounded border border-gray-200 bg-white flex items-center justify-center">
-                        <img
-                          src={brand.logoSrc}
-                          alt={brand.logoAlt}
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* ── Footer Action Buttons: Generate Report (Save temporarily hidden) ── */}
-            <div className="pt-4 border-t border-gray-200 flex flex-wrap items-center justify-end gap-3">
-              {/* Temporarily hidden until Save to Database endpoint is ready:
-              <button
-                type="button"
-                onClick={onSaveProject}
-                disabled={isSaving || !isReadyToReport}
-                className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 ${
-                  isSaving || !isReadyToReport
-                    ? "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
-                    : isSavedToDb
-                      ? "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs cursor-pointer"
-                      : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
-                }`}
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : isSavedToDb ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Saved</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    <span>Save</span>
-                  </>
-                )}
-              </button>
-              */}
-
-              <button
-                type="button"
-                onClick={onGenerateReport}
-                disabled={!isReadyToReport || isGeneratingReport}
-                className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
-                  isReadyToReport && !isGeneratingReport
-                    ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
-                    : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
-                }`}
-              >
-                {isGeneratingReport ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Generating Report...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Generate Report</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
             </div>
           </div>
         )}

@@ -30,7 +30,7 @@ export function Header({
         px-6
       "
     >
-      <div className="w-full max-w-[1440px] mx-auto h-full flex items-center justify-between">
+      <div className="w-full h-full flex items-center justify-between">
         {/* ─────────────────────────────────────────────
             LEFT SIDE
         ───────────────────────────────────────────── */}

@@ -1189,9 +1189,9 @@ export default function ProjectToolsPage() {
             <button
               type="button"
               onClick={handleReset}
-              className="min-w-[105px] px-6 py-2.5 border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 rounded text-xs md:text-sm font-medium cursor-pointer transition-colors flex items-center justify-center gap-2 shadow-xs"
+              className="min-w-[105px] px-6 py-2.5 border border-red-300 text-red-500 hover:text-red-600 bg-white hover:bg-red-50 rounded text-xs md:text-sm font-medium cursor-pointer transition-colors flex items-center justify-center gap-2 shadow-xs"
             >
-              <RotateCcw className="w-4 h-4 text-gray-600" />
+              <RotateCcw className="w-4 h-4" />
               <span>Reset</span>
             </button>
 

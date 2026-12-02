@@ -175,7 +175,7 @@ export function SchematicPreviewCard({
                   <p className="text-sm font-semibold text-gray-900">
                     Updating Schematic Preview...
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-600 mt-1">
                     Recalculating dimensions & regenerating CAD vector lines
                   </p>
                 </div>
@@ -201,7 +201,7 @@ export function SchematicPreviewCard({
                   <p className="text-sm font-semibold text-gray-900">
                     Updating Schematic Preview...
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-600 mt-1">
                     Recalculating dimensions & regenerating CAD vector lines
                   </p>
                 </div>

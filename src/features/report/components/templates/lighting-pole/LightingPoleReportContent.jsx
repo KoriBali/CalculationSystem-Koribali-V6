@@ -2,35 +2,13 @@ import React from "react";
 import { Pencil } from "lucide-react";
 import {
   formatDateYS,
-  getDesignStandardText,
   formatCalculationNumber,
   formatManagementCode,
 } from "../../../utils/reportFormatters";
-import { SchematicReportPage } from "../../pages/SchematicReportPage";
 import "../../../styles/report.css";
-
-const formatRawVal = (val, fallback = "") => {
-  if (val === undefined || val === null || val === "") return fallback;
-  return String(val);
-};
-
-const toFixed1 = (val, fallback = "") => {
-  if (val === undefined || val === null || val === "") return fallback;
-  const n = Number(val);
-  return Number.isNaN(n) ? String(val) : n.toFixed(1);
-};
-
-const toFixed2 = (val, fallback = "") => {
-  if (val === undefined || val === null || val === "") return fallback;
-  const n = Number(val);
-  return Number.isNaN(n) ? String(val) : n.toFixed(2);
-};
 
 export default function LightingPoleReportContent({
   cover = {},
-  condition = {},
-  results = [],
-  officialReport = null,
   pages = [],
   schematicSvg = null,
   isSchematicEdited = false,
@@ -54,6 +32,18 @@ export default function LightingPoleReportContent({
     return pNo && hNo ? `${pNo}-${hNo}_KOR` : "";
   })();
 
+  const hasCoverData = Boolean(
+    cover?.projectInfo ||
+      String(cover?.managementCode || "").trim() ||
+      String(cover?.calculationNumber || cover?.reportNumber || "").trim() ||
+      String(cover?.projectName || cover?.title1 || "").trim() ||
+      String(cover?.coverTopText || cover?.title2 || "").trim() ||
+      String(cover?.coverBottomText || cover?.title3 || "").trim() ||
+      String(cover?.date || "").trim(),
+  );
+  // Temporarily hidden — ganti kembali ke `Boolean(onEditCoverField && hasCoverData)` saat fitur edit cover diaktifkan
+  const canEditCover = false && Boolean(onEditCoverField && hasCoverData);
+
   return (
     <>
       {/* ================================= COVER PAGE ================================= */}
@@ -67,7 +57,7 @@ export default function LightingPoleReportContent({
                 <span>{formatManagementCode(cover?.managementCode)}</span>
               </p>
               <div className="relative cover-row-1 mr-[10px] flex justify-center items-center min-w-[200px]">
-                {onEditCoverField && (
+                {canEditCover && (
                   <button
                     type="button"
                     onClick={() => onEditCoverField("calculationNumber")}
@@ -95,7 +85,7 @@ export default function LightingPoleReportContent({
             <div className="cover-double-line">
               <p className="relative cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
                 {cover?.projectName || cover?.title1 || <>&nbsp;</>}
-                {onEditCoverField && (
+                {canEditCover && (
                   <button
                     type="button"
                     onClick={() => onEditCoverField("title1")}
@@ -109,7 +99,7 @@ export default function LightingPoleReportContent({
               </p>
               <p className="relative cover-inner-text cover-inner-text-line text-center py-[7px] min-h-[36px] jp">
                 {cover?.coverTopText || cover?.title2 || <>&nbsp;</>}
-                {onEditCoverField && (
+                {canEditCover && (
                   <button
                     type="button"
                     onClick={() => onEditCoverField("title2")}
@@ -123,7 +113,7 @@ export default function LightingPoleReportContent({
               </p>
               <p className="relative cover-inner-text text-center py-[7px] min-h-[36px] jp">
                 {cover?.coverBottomText || cover?.title3 || <>&nbsp;</>}
-                {onEditCoverField && (
+                {canEditCover && (
                   <button
                     type="button"
                     onClick={() => onEditCoverField("title3")}
@@ -141,7 +131,7 @@ export default function LightingPoleReportContent({
             <div className="cover-row-3 text-center jp">
               <span className="relative inline-block min-w-[90px]">
                 {cover?.date ? formatDateYS(cover.date) : <>&nbsp;</>}
-                {onEditCoverField && (
+                {canEditCover && (
                   <button
                     type="button"
                     onClick={() => onEditCoverField("date")}
@@ -173,280 +163,46 @@ export default function LightingPoleReportContent({
         </div>
       </div>
 
-      {/* =================================== PAGE 1 =================================== */}
-      <div className="page-preview">
-        <div className="page-a4">
-          <div className="page-header">
-            No. {cover?.calculationNumber ?? ""} P-1
-          </div>
+      {/* ============================ PAGINATED PAGES (P-1, P-2, P-3, ...) ============================ */}
+      {pages?.map((pageItem, i) => {
+        const pageNumber = i + 1;
 
-          <div className="page1-content">
-            {/* 1. Calculation conditions */}
-            <h2 className="page1-title">
-              <span className="page1-number">1.</span>
-              <span className="page1-text tracking-[0.1em] jp">計算条件</span>
-            </h2>
+        // Dedicated full-page block (e.g., Page 2 Schematic — always 1 standalone page)
+        if (pageItem && !Array.isArray(pageItem) && pageItem.__dedicatedPage) {
+          return (
+            <React.Fragment key={pageItem.id || `dedicated-${i}`}>
+              {typeof pageItem.renderPage === "function"
+                ? pageItem.renderPage({
+                    pageNumber,
+                    cover,
+                    schematic: {
+                      svg: schematicSvg,
+                      isEdited: isSchematicEdited,
+                      isGenerating: isSchematicGenerating,
+                      isSupported: isSchematicSupported,
+                      unsupportedMessage: schematicUnsupportedReason,
+                      onEdit: isSchematicSupported ? onEditSchematic : null,
+                      onRegenerate: isSchematicSupported
+                        ? onRegenerateSchematic
+                        : null,
+                    },
+                  })
+                : pageItem.node}
+            </React.Fragment>
+          );
+        }
 
-            {/* 1) Design standard */}
-            <div className="page1-item">
-              <span className="page1-number">1).</span>
-              <span className="page1-text tracking-[0.1em] jp">設計基準</span>
-              <span className="page1-text tracking-[0.1em] jp ml-[8px] mr-[8px]">
-                :
-              </span>
-              <span className="page1-text tracking-[0.1em] jp">
-                {getDesignStandardText(condition?.designStandard)}
-              </span>
-            </div>
-
-            {/* 2) Wind speed */}
-            <div className="page1-item">
-              <span className="page1-number">2).</span>
-              <span className="page1-text tracking-[0.1em] jp">設計風速</span>
-              <span className="page1-text tracking-[0.1em] jp ml-[8px] mr-[8px]">
-                :
-              </span>
-              <span className="page1-text">
-                V = {formatRawVal(officialReport?.designWindSpeedMS ?? condition?.designWindSpeed ?? condition?.windSpeed ?? 60)} m/s
-              </span>
-            </div>
-
-            {/* 3) Wind load calculation */}
-            <div className="flex flex-col mb-[20px]">
-              <div className="flex justify-start ml-[22px] mb-0">
-                <span className="page1-number">3).</span>
-                <span className="page1-text tracking-[0.1em] jp">風荷重</span>
-                <span className="page1-text tracking-[0.1em] jp ml-[22.8px] mr-[8px]">
-                  :
-                </span>
-                <span className="page1-text">P = q・C・A (N)</span>
+        return (
+          <div className="page-preview" key={`page-${i}`}>
+            <div className="page-a4">
+              <div className="page-header">
+                No. {cover?.calculationNumber ?? ""} P-{pageNumber}
               </div>
-
-              <div className="flex ml-[44px] tracking-[0.1em] jp">ここで</div>
-
-              <div className="flex ml-[68px] flex-col">
-                <div className="flex justify-start">
-                  <span>q:</span>
-                  <span className="jp tracking-[0.1em] ml-[6px]">速度圧</span>
-                  <span className="mr-[22px]">
-                    (N/m<sup>2</sup>)
-                  </span>
-                  <span className="jp tracking-[0.1em] mr-[3px]">空気密度</span>
-                  <span>
-                    ρ = {formatRawVal(condition?.designAirDensity ?? condition?.airDensity ?? 1.23)} N・sec<sup>2</sup>/m
-                    <sup>4</sup>
-                  </span>
-                </div>
-                <div className="ml-[19px]">
-                  q = 1/2・ρ・V<sup>2</sup> ={" "}
-                  {toFixed1(
-                    officialReport?.windPressureNM2 ??
-                      condition?.windPressureNM2 ??
-                      (0.5 * Number(condition?.designAirDensity || condition?.airDensity || 1.23) * Math.pow(Number(condition?.designWindSpeed || condition?.windSpeed || 60), 2))
-                  )}{" "}
-                  N/m<sup>2</sup>
-                </div>
-
-                <div className="flex justify-start">
-                  <span>C:</span>
-                  <span className="jp tracking-[0.1em] ml-[4px]">風力係数</span>
-                </div>
-                <div className="flex justify-start ml-[19px]">
-                  <span className="jp tracking-[0.1em] mr-[2px]">○鋼管:</span>
-                  <span className="mr-9">0.7</span>
-                </div>
-
-                <div className="flex justify-start">
-                  <span>A:</span>
-                  <span className="jp tracking-[0.1em] ml-[4px]">
-                    受風圧面積
-                  </span>
-                  <span>
-                    (m<sup>2</sup>)
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* 4) Allowable stress */}
-            <div className="flex flex-col mb-[20px]">
-              <div className="flex justify-start ml-[22px] mb-0">
-                <span className="page1-number">4).</span>
-                <span className="page1-text jp tracking-[0.1em]">
-                  短期許容曲げ応力度
-                </span>
-                <span className="page1-text">(SS400, STK400, STKR400)</span>
-              </div>
-              <div className="flex ml-[44px]">
-                <span className="mr-[4px]">sfb</span>
-                <span>
-                  = {formatRawVal(officialReport?.allowableStressNMm2 ?? condition?.allowableStressNMm2 ?? 235)} N/mm<sup>2</sup>
-                </span>
-              </div>
-            </div>
-
-            {/* 5) Pole specification */}
-            <div className="flex flex-col">
-              <div className="flex justify-start ml-[22px] mb-0">
-                <span className="page1-number">5).</span>
-                <span className="page1-text jp tracking-[0.1em]">
-                  支持柱の仕様
-                </span>
-              </div>
-
-              {(() => {
-                // Split results into pole rows and arm rows for distinct layout handling
-                const poleRows = results?.filter(
-                  (r) => !r?.kind || r?.kind === "pole"
-                ) ?? [];
-                const armRows = results?.filter(
-                  (r) => r?.kind === "arm"
-                ) ?? [];
-
-                const renderRow = (r, index, isArm = false) => {
-                  const wVal = r?.unitWeightKgM ?? r?.unitWeight ?? r?.fixLoad;
-                  const iVal = r?.momentOfInertiaCm4 ?? r?.momentInertia;
-                  const radVal = r?.radiusOfGyrationCm ?? r?.radiusGyration;
-                  const aVal =
-                    r?.crossSectionalAreaCm2 ??
-                    r?.crossSectionArea ??
-                    r?.sectionArea;
-                  // Arm rows use r.diameter / r.thickness; pole rows use r.diameterMm / r.lowerDiameter
-                  const rawDia = r?.diameterMm ?? r?.lowerDiameter ?? r?.diameter;
-                  const rawThk = r?.thicknessMm ?? r?.lowerThickness ?? r?.thickness;
-                  const diaVal = Number(rawDia) || 0;
-                  const diaCm = diaVal > 0 ? diaVal / 10 : 0;
-                  const rawZ =
-                    r?.sectionModulusCm3 ??
-                    r?.sectionModulus ??
-                    (!isArm ? (
-                      officialReport?.sections?.[index]?.sectionModulusCm3 ??
-                      officialReport?.sections?.[index]?.sectionModulus
-                    ) : null) ??
-                    null;
-                  // Fallback: Z = 2I / D(cm) for circular pipe cross-section
-                  const zVal =
-                    rawZ != null && rawZ !== ""
-                      ? rawZ
-                      : iVal && diaCm > 0
-                        ? (2 * Number(iVal)) / diaCm
-                        : null;
-
-                  const displayName = r?.name || r?.poleName || (isArm ? `アーム-${index + 1}` : `Pole-${index + 1}`);
-
-                  return (
-                    <React.Fragment key={`${isArm ? "arm" : "pole"}-${index}`}>
-                      <div className="flex flex-col">
-                        <div className="flex whitespace-nowrap items-baseline">
-                          <span className="mr-1 jp tracking-[0.1em]">
-                            {displayName}:
-                          </span>
-                          <span className="jp">φ</span>
-                          <span className="tracking-[0.05em]">
-                            {formatRawVal(rawDia)}
-                          </span>
-                          <span className="text-[10.5pt] mx-[1.5px]">×</span>
-                          <span className="tracking-[0.05em]">
-                            t{formatRawVal(rawThk)}
-                          </span>
-                        </div>
-                        <div className="flex justify-start">
-                          <div className="flex flex-col mr-1">
-                            <div>w</div>
-                            <div>I</div>
-                            <div>i</div>
-                          </div>
-                          <div className="flex flex-col mr-1">
-                            <div className="page1-text">=</div>
-                            <div className="page1-text">=</div>
-                            <div className="page1-text">=</div>
-                          </div>
-                          <div className="flex flex-col">
-                            <div className="tracking-[0.05em]">
-                              {toFixed2(wVal)} kg/m
-                            </div>
-                            <div className="tracking-[0.05em]">
-                              {toFixed2(iVal)} cm<sup>4</sup>
-                            </div>
-                            <div className="tracking-[0.05em]">
-                              {toFixed2(radVal)} cm
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex whitespace-nowrap items-baseline">
-                          {r?.materialName || r?.material || ""}
-                        </div>
-                        <div className="flex justify-start">
-                          <div className="flex flex-col mr-1">
-                            <div>A</div>
-                            <div>Z</div>
-                          </div>
-                          <div className="flex flex-col mr-1">
-                            <div className="page1-text">=</div>
-                            <div className="page1-text">=</div>
-                          </div>
-                          <div className="flex flex-col">
-                            <div className="tracking-[0.05em]">
-                              {toFixed2(aVal)} cm<sup>2</sup>
-                            </div>
-                            <div className="tracking-[0.05em]">
-                              {toFixed2(zVal)} cm<sup>3</sup>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </React.Fragment>
-                  );
-                };
-
-                return (
-                  <>
-                    {/* Pole rows */}
-                    <div className="ml-[44px] grid grid-cols-[210px_160px] gap-x-[48px] gap-y-[18px] w-fit">
-                      {poleRows.map((r, idx) => renderRow(r, idx, false))}
-                    </div>
-                    {/* Arm rows — separated with top margin */}
-                    {armRows.length > 0 && (
-                      <div className="ml-[44px] mt-[16px] grid grid-cols-[210px_160px] gap-x-[48px] gap-y-[18px] w-fit">
-                        {armRows.map((r, idx) => renderRow(r, idx, true))}
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
+              <div className="page1-content">{pageItem}</div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* ============================= PAGE 2 (SCHEMATIC) ============================= */}
-      {(schematicSvg || isSchematicGenerating || !isSchematicSupported) && (
-        <SchematicReportPage
-          svg={schematicSvg}
-          calculationNumber={cover?.calculationNumber ?? ""}
-          pageNumber={2}
-          onEdit={isSchematicSupported ? onEditSchematic : null}
-          onRegenerate={isSchematicSupported ? onRegenerateSchematic : null}
-          isEdited={isSchematicEdited}
-          isGenerating={isSchematicGenerating}
-          isSupported={isSchematicSupported}
-          unsupportedMessage={schematicUnsupportedReason}
-        />
-      )}
-
-      {/* =================================== PAGE ++ =================================== */}
-      {pages?.map((pageBlocks, i) => (
-        <div className="page-preview" key={i}>
-          <div className="page-a4">
-            <div className="page-header">
-              No. {cover?.calculationNumber ?? ""} P-{i + (schematicSvg || !isSchematicSupported ? 3 : 2)}
-            </div>
-            <div className="page1-content">{pageBlocks}</div>
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }

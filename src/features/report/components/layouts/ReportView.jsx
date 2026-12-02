@@ -1493,10 +1493,23 @@ export function ReportView() {
     }
   }, [resetToDefault, schematicParams]);
 
-  const isMatchingSchematic =
+  const isMatchingSchematic = Boolean(
     schematicData?.standardId &&
-    schematicParams?.standardId &&
-    schematicData.standardId === schematicParams.standardId;
+      schematicParams?.standardId &&
+      schematicData.standardId === schematicParams.standardId,
+  );
+
+  // Bila parameter input berubah (mis. tambah OHW / ubah pole / arm) sehingga standardId belum cocok
+  // dengan SVG cache sebelumnya, langsung tandai loading sejak frame pertama (termasuk saat iframe masih boot)
+  const isSchematicStale = Boolean(
+    schematicParams?.isSupported &&
+      schematicParams?.standardId &&
+      !isMatchingSchematic,
+  );
+
+  const isReportSchematicLoading = Boolean(
+    schematicParams?.isSupported && (isGenerating || isSchematicStale),
+  );
 
   // Skematik murni diambil dari sistem Pak Amir (tanpa fallback grafis lokal)
   const reportSchematicSvg =
@@ -1549,11 +1562,12 @@ export function ReportView() {
       results,
       resultsDo,
       resultsOhw,
+      overheadWires: liveOverheadWires,
       resultsArm,
       officialReport: effectiveOfficialReport,
       schematicSvg: reportSchematicSvg,
       isSchematicEdited: Boolean(schematicData?.editedSvg),
-      isSchematicGenerating: isGenerating,
+      isSchematicGenerating: isReportSchematicLoading,
       isSchematicSupported: schematicParams?.isSupported ?? true,
       schematicUnsupportedReason: schematicParams?.unsupportedReason ?? null,
       onEditSchematic: handleEditSchematic,
@@ -1638,7 +1652,7 @@ export function ReportView() {
               {isProjectTools ? (
                 <button
                   onClick={onBackCalculation}
-                  className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded-lg hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                  className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                   title="Back to Calculation"
                 >
                   <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -1648,7 +1662,7 @@ export function ReportView() {
                 <>
                   <button
                     onClick={onBackRequest}
-                    className="h-9 px-3 sm:px-4 rounded-lg font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs sm:text-sm ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 px-3 sm:px-4 rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs sm:text-sm ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     title="Back to Project Detail"
                   >
                     <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -1664,7 +1678,7 @@ export function ReportView() {
                   {draftId && (
                     <button
                       onClick={onBackCalculation}
-                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded-lg hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                       title="Back to Calculation Form"
                     >
                       <Calculator className="w-4 h-4 shrink-0" />
@@ -1682,7 +1696,7 @@ export function ReportView() {
                 <>
                   {cover?.isSavedToDb && (
                     <span
-                      className="h-9 px-3 text-xs sm:text-sm bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg flex items-center gap-1.5 whitespace-nowrap shrink-0 font-medium"
+                      className="h-9 px-3 text-xs sm:text-sm bg-emerald-50 text-emerald-700 border border-emerald-200 rounded flex items-center gap-1.5 whitespace-nowrap shrink-0 font-medium"
                       title="Saved to Database"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
@@ -1693,7 +1707,7 @@ export function ReportView() {
                   <button
                     onClick={handlePrint}
                     title="Export PDF"
-                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded-lg transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                   >
                     <Download className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Export to PDF</span>
@@ -1706,7 +1720,7 @@ export function ReportView() {
                     <button
                       onClick={() => setShowEditCoverModal(true)}
                       title="Edit Report Cover Information"
-                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded-lg hover:bg-blue-50 transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                     >
                       <FileEdit className="w-4 h-4 text-[#0d3b66] shrink-0" />
                       <span className="hidden xl:inline">
@@ -1722,7 +1736,7 @@ export function ReportView() {
                   <button
                     onClick={handlePrint}
                     title="Export PDF"
-                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded-lg transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                   >
                     <Download className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Export PDF</span>
@@ -1733,7 +1747,7 @@ export function ReportView() {
                     <button
                       onClick={() => setShowDbModal(true)}
                       title="Save calculations and submit case as Ready for Check"
-                      className="h-9 px-3.5 sm:px-5 text-xs sm:text-sm bg-gradient-to-r from-[#0d3b66] to-[#1a5a92] text-white rounded-lg hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      className="h-9 px-3.5 sm:px-5 text-xs sm:text-sm bg-gradient-to-r from-[#0d3b66] to-[#1a5a92] text-white rounded hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                     >
                       <SendHorizontal className="w-4 h-4 shrink-0" />
                       <span className="hidden xl:inline">Ready for Check</span>

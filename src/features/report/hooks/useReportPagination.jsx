@@ -18,9 +18,6 @@ function paginateA4({ blocks, measureRef, ptValue, pageHeader }) {
 
   const children = Array.from(measureRef.current.children);
 
-  // Build a lookup map for fast block access by id
-  const blockMap = new Map(blocks.map((b) => [b.id, b]));
-
   // Measure the container to get the available page height
   const measureRect = measureRef.current.getBoundingClientRect();
   const pageHeight = measureRect.height;
@@ -43,24 +40,56 @@ function paginateA4({ blocks, measureRef, ptValue, pageHeader }) {
     "background: #222; color: #bada55; font-weight: bold;",
   );
 
-  // Pre-measure all children heights in one pass to avoid layout thrashing
-  const heights = children.map(
-    (child) => child.getBoundingClientRect().height,
-  );
+  // Pre-measure all DOM children heights in one pass to avoid layout thrashing
+  const heightMap = new Map();
+  children.forEach((child) => {
+    heightMap.set(child.dataset.id, child.getBoundingClientRect().height);
+  });
 
-  children.forEach((child, index) => {
-    const h = heights[index];
-    const block = blockMap.get(child.dataset.id);
-
-    // Skip orphan DOM nodes that don't map to a known block
+  blocks.forEach((block) => {
     if (!block) return;
+
+    // Dedicated standalone page block (e.g., Page 2 Schematic):
+    // Always occupies its own single page and NEVER merges with blocks before or after it.
+    if (block.dedicatedPage) {
+      if (currentPage.length > 0) {
+        pages.push(currentPage);
+        currentPage = [];
+        currentHeight = 0;
+        pageNum++;
+      }
+
+      pages.push({
+        __dedicatedPage: true,
+        id: block.id,
+        renderPage: block.renderPage,
+        node: block.node,
+      });
+
+      console.log(
+        `[P${pageNum}] ID: %c${String(block.id || "").padEnd(14)}%c | DEDICATED SINGLE PAGE`,
+        "color: #9C27B0; font-weight: bold;",
+        "color: inherit;",
+      );
+
+      pageNum++;
+      return;
+    }
+
+    const h = heightMap.get(block.id);
+
+    // Skip blocks that have no measured DOM node
+    if (h === undefined) return;
 
     // First block on a page gets a top padding discount (ptValue)
     const isFirstBlockInPage = currentPage.length === 0;
     let effectiveHeight = isFirstBlockInPage ? h - ptValue : h;
 
-    // If block doesn't fit, flush current page and start a new one
-    if (currentHeight + effectiveHeight > pageLimit + 0.5) {
+    // If block doesn't fit on a non-empty page, flush current page and start a new one
+    if (
+      currentPage.length > 0 &&
+      currentHeight + effectiveHeight > pageLimit + 0.5
+    ) {
       console.log(
         `%c ---- PAGE ${pageNum} FULL (Break) ---- `,
         "color: #ff4500; font-weight: bold;",
@@ -80,7 +109,7 @@ function paginateA4({ blocks, measureRef, ptValue, pageHeader }) {
 
     // Log block placement details for debugging pagination
     console.log(
-      `[P${pageNum}] ID: %c${(child.dataset.id || "").padEnd(8)}%c | ` +
+      `[P${pageNum}] ID: %c${String(block.id || "").padEnd(14)}%c | ` +
         `H-Asli: ${(Number(h) || 0).toFixed(2)}px | ` +
         `H-Efektif: %c${(Number(effectiveHeight) || 0).toFixed(2)}px%c | ` +
         `Total: %c${(Number(currentHeight) || 0).toFixed(2)}px%c / ${(Number(pageLimit) || 0).toFixed(2)}px`,

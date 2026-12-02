@@ -368,7 +368,7 @@ export default function ProjectToolsSetupPage() {
               <button
                 type="button"
                 onClick={() => setShowResetModal(true)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded bg-white text-gray-700 font-medium text-xs md:text-sm hover:bg-gray-100 transition-colors border border-gray-300 cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 rounded bg-white text-red-500 hover:text-red-600 font-medium text-xs md:text-sm hover:bg-red-50 transition-colors border border-red-300 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reset</span>

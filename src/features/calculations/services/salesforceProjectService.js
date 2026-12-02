@@ -23,11 +23,11 @@ export const SALESFORCE_ENDPOINTS = {
   SAVE_CALCULATION_PROJECT: "/api/project-tools/calculations/save",
 };
 
-// Default Management Code: Region - Author - Responsible Department (A - X - S)
+// Default Management Code: Region - Author - Responsible Department (A - S - G)
 export const DEFAULT_MANAGEMENT_FIELDS = {
   region: "A",
-  author: "X",
-  responsibleDepartment: "S",
+  author: "S",
+  responsibleDepartment: "G",
 };
 
 // =============================================================================
@@ -37,39 +37,23 @@ const MOCK_SALESFORCE_PROJECTS = [
   {
     project_no: "B260027",
     history_no: "001",
-    project_name: "宮下児童遊園",
-    request_no: "REQ-2026-0027",
+    request_subject: "宮下児童遊園",
     region: "A",
-    author: "X",
-    responsible_department: "S",
-    company_name: "YSポール(東京営業所－YSPOLE)",
-    classification: "New",
-    request_date: "2026-12-01",
-    requested_date: "2026-12-10",
-    request_type: "General",
-    reception_no: "26-0311",
+    author: "S",
+    responsible_department: "G",
+    received_date: "2026-12-01",
     person_in_charge: "花村　勇佑",
-    delivery_schedule: "2026-12-26",
-    delivery_quantity: "1",
     brand_type: "ys",
   },
   {
     project_no: "B260028",
     history_no: "002",
-    project_name: "宮下児童遊園",
-    request_no: "REQ-2026-0028",
+    request_subject: "宮下児童遊園",
     region: "A",
-    author: "X",
-    responsible_department: "S",
-    company_name: "YSポール(東京営業所－YSPOLE)",
-    classification: "New",
-    request_date: "2026-12-01",
-    requested_date: "2026-12-15",
-    request_type: "General",
-    reception_no: "26-0311",
+    author: "S",
+    responsible_department: "G",
+    received_date: "2026-12-01",
     person_in_charge: "花村　勇佑",
-    delivery_schedule: "2026-12-26",
-    delivery_quantity: "1",
     brand_type: "yp",
   },
 ];
@@ -80,18 +64,23 @@ const MOCK_SALESFORCE_PROJECTS = [
 
 /**
  * Normalisasi data mentah dari Salesforce / Backend API ke struktur form frontend.
- * Pastikan Region / Author / Responsible Department selalu fallback ke A - X - S.
+ * Pastikan Region / Author / Responsible Department selalu fallback ke A - S - G.
  */
 export function normalizeSalesforceProject(raw = {}) {
   const brandRaw = String(
-    raw.brandType ?? raw.brand_type ?? "ys",
+    raw.brandType ?? raw.brand_type ?? raw.company ?? "ys",
   ).toLowerCase();
 
   return {
     projectNo: String(raw.projectNo ?? raw.project_no ?? "").trim(),
     historyNo: String(raw.historyNo ?? raw.history_no ?? "").trim(),
-    projectName: String(raw.projectName ?? raw.project_name ?? "").trim(),
-    requestNo: String(raw.requestNo ?? raw.request_no ?? "").trim(),
+    projectName: String(
+      raw.requestSubject ??
+        raw.request_subject ??
+        raw.projectName ??
+        raw.project_name ??
+        "",
+    ).trim(),
     region: String(raw.region ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.region,
     author: String(raw.author ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.author,
     responsibleDepartment:
@@ -99,21 +88,16 @@ export function normalizeSalesforceProject(raw = {}) {
         raw.responsibleDepartment ?? raw.responsible_department ?? "",
       ).trim() || DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment,
 
-    companyName: String(raw.companyName ?? raw.company_name ?? "").trim(),
-    classification: String(raw.classification ?? "").trim(),
-    requestDate: String(raw.requestDate ?? raw.request_date ?? "").trim(),
-    requestedDate: String(raw.requestedDate ?? raw.requested_date ?? "").trim(),
-    requestType: String(raw.requestType ?? raw.request_type ?? "").trim(),
+    receivedDate: String(
+      raw.receivedDate ??
+        raw.received_date ??
+        raw.requestDate ??
+        raw.request_date ??
+        "",
+    ).trim(),
 
-    receptionNo: String(raw.receptionNo ?? raw.reception_no ?? "").trim(),
     personInCharge: String(
       raw.personInCharge ?? raw.person_in_charge ?? "",
-    ).trim(),
-    deliverySchedule: String(
-      raw.deliverySchedule ?? raw.delivery_schedule ?? "",
-    ).trim(),
-    deliveryQuantity: String(
-      raw.deliveryQuantity ?? raw.delivery_quantity ?? "",
     ).trim(),
 
     brandType: brandRaw === "yp" ? "yp" : "ys",
@@ -182,11 +166,23 @@ export function isStructuralCalculationNG(results = [], displayResult = null) {
 }
 
 /**
+ * Ambil tanggal lokal hari ini dalam format YYYY-MM-DD (menghindari pergeseran UTC).
+ */
+function getTodayLocalIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Bangun object Cover Report secara otomatis dari Project Information + status OK/NG.
  * - No. Report  : `${projectNo}-${historyNo}` (contoh: B260027-001)
- * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (default: A - X - S)
+ * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (default: A - S - G)
  * - Title 1     : `projectName`
  * - Title 2     : NG -> "【強度 N.G】", OK -> "強度検討"
+ * - Date        : Tanggal lokal saat report di-generate (YYYY-MM-DD)
  * - Brand Type  : "ys" (/images/ys-logo.png) | "yp" (/images/yp-logo.jpg)
  */
 export function buildReportCoverFromProjectInfo(
@@ -228,9 +224,7 @@ export function buildReportCoverFromProjectInfo(
     title3: "",
     coverBottomText: "",
     companyName: String(projectInfo.companyName || "").trim(),
-    date:
-      String(projectInfo.requestDate || "").trim() ||
-      new Date().toISOString().split("T")[0],
+    date: getTodayLocalIsoDate(),
     brandType: projectInfo.brandType === "yp" ? "yp" : "ys",
     isSavedToDb: Boolean(isSavedToDb),
     projectInfo: { ...projectInfo },
@@ -320,21 +314,15 @@ export async function saveProjectCalculationToDb({
     project_information: {
       project_no: projectInfo.projectNo,
       history_no: projectInfo.historyNo,
-      project_name: projectInfo.projectName,
-      request_no: projectInfo.requestNo,
-      region: projectInfo.region,
-      author: projectInfo.author,
-      responsible_department: projectInfo.responsibleDepartment,
-      company_name: projectInfo.companyName,
-      classification: projectInfo.classification,
-      request_date: projectInfo.requestDate,
-      requested_date: projectInfo.requestedDate,
-      request_type: projectInfo.requestType,
-      reception_no: projectInfo.receptionNo,
+      request_subject: projectInfo.projectName,
+      region: projectInfo.region || DEFAULT_MANAGEMENT_FIELDS.region,
+      author: projectInfo.author || DEFAULT_MANAGEMENT_FIELDS.author,
+      responsible_department:
+        projectInfo.responsibleDepartment ||
+        DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment,
+      received_date: projectInfo.receivedDate,
       person_in_charge: projectInfo.personInCharge,
-      delivery_schedule: projectInfo.deliverySchedule,
-      delivery_quantity: projectInfo.deliveryQuantity,
-      brand_type: projectInfo.brandType,
+      company: projectInfo.brandType,
     },
     cover,
     calculation: calculationPayload,

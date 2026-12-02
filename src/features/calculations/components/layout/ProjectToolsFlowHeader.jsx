@@ -22,7 +22,7 @@ export function ProjectToolsFlowHeader() {
         <Link
           to="/project-tools"
           onClick={() => forgetProjectToolsPath()}
-          className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded-lg hover:bg-blue-50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer font-medium shadow-xs"
+          className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer font-medium shadow-xs"
           title="Back to project tools"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" />

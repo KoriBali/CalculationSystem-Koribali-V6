@@ -649,11 +649,12 @@ export default function StructuralPage() {
           res?.message ||
             "Project data not found for the entered Project No and History No.",
         );
-        return;
+        return false;
       }
       setProjectInfo(res.data);
       setIsSavedToDb(false);
       setProjectFetchError("");
+      return true;
     } catch (err) {
       setProjectFetchError(
         err?.response?.data?.detail ||
@@ -661,6 +662,7 @@ export default function StructuralPage() {
           err?.message ||
           "Failed to fetch project data from Salesforce.",
       );
+      return false;
     } finally {
       setIsFetchingProject(false);
     }
@@ -4982,12 +4984,12 @@ export default function StructuralPage() {
           type="button"
           onClick={handleCalculateClick}
           disabled={calculation.loading}
-          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 ${
+          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shadow-sm ${
             calculation.loading
-              ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+              ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed"
               : isReadyToReport
-                ? "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs cursor-pointer"
-                : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] cursor-pointer"
+                : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer"
           }`}
         >
           {calculation.loading ? (
@@ -5017,84 +5019,71 @@ export default function StructuralPage() {
             calculationKey={calculation.calculationKey}
           />
 
-          {/* ── SCHEMATIC PREVIEW CARD (With Pull Project Data & Generate Report in Header) ── */}
-          <SchematicPreviewCard
-            svg={previewSchematicSvg}
-            isGenerating={isSchematicPreviewLoading}
-            isReady={isSchematicReady}
-            isSupported={schematicParams?.isSupported ?? true}
-            unsupportedMessage={schematicParams?.unsupportedReason}
-            headerActions={
-              <>
-                <button
-                  type="button"
-                  onClick={handleOpenProjectInfo}
-                  className={`px-4 py-2 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer ${
-                    projectInfo
-                      ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] border border-[#bfd0e2] shadow-xs"
-                      : "bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-xs"
-                  }`}
-                  title={
-                    projectInfo
-                      ? `Linked to ${projectInfo.projectNo}-${projectInfo.historyNo} (click to edit)`
-                      : "Pull Project Information from Salesforce"
-                  }
-                >
-                  {projectInfo ? (
-                    <>
-                      <Link2 className="w-4 h-4 text-[#0d3b66] shrink-0" />
-                      <span>
-                        Linked:{" "}
-                        <span className="font-semibold">
-                          {projectInfo.projectNo}
-                          {projectInfo.historyNo
-                            ? `-${projectInfo.historyNo}`
-                            : ""}
-                        </span>
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Database className="w-4 h-4 text-gray-600 shrink-0" />
-                      <span>Pull Project Data</span>
-                    </>
-                  )}
-                </button>
+          {/* ── ACTION BUTTONS SECTION: Get Salesforce Data & Generate Report ── */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleOpenProjectInfo}
+              className="px-5 py-2.5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+              title={
+                projectInfo
+                  ? `Linked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo} (click to edit)`
+                  : "Get project data from Salesforce"
+              }
+            >
+              {projectInfo ? (
+                <>
+                  <Check className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                  <span>
+                    Salesforce:{" "}
+                    <span className="font-semibold">
+                      {projectInfo.projectNo}
+                      {projectInfo.historyNo
+                        ? `-${projectInfo.historyNo}`
+                        : ""}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Database className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                  <span>Get Salesforce Data</span>
+                </>
+              )}
+            </button>
 
-                <button
-                  type="button"
-                  onClick={handleGenerateReport}
-                  disabled={!isReadyToReport || report.isGeneratingReport}
-                  className={`px-5 py-2 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
-                    isReadyToReport && !report.isGeneratingReport
-                      ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
-                      : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
-                  }`}
-                  title={
-                    !calculation.isCalculated
-                      ? "Please calculate results first before generating report."
-                      : calculation.isInputsChanged
-                        ? "Inputs changed. Please recalculate first."
-                        : "Generate Report"
-                  }
-                >
-                  {report.isGeneratingReport ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Generating Report...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Generate Report</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </>
-            }
-          />
+            <button
+              type="button"
+              onClick={handleGenerateReport}
+              disabled={!isReadyToReport || report.isGeneratingReport}
+              className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
+                isReadyToReport && !report.isGeneratingReport
+                  ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                  : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
+              }`}
+              title={
+                !calculation.isCalculated
+                  ? "Please calculate results first before generating report."
+                  : calculation.isInputsChanged
+                    ? "Inputs changed. Please recalculate first."
+                    : "Generate Report"
+              }
+            >
+              {report.isGeneratingReport ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Generating Report...</span>
+                </>
+              ) : (
+                <>
+                  <span>Generate Report</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
 
-          {/* ── PROJECT INFORMATION CARD (Salesforce Lookup & Save — Below Schematic Preview) ── */}
+          {/* ── PROJECT INFORMATION CARD (Salesforce Lookup — Above Schematic Preview) ── */}
           {showProjectInfoCard && (
             <ProjectInformationCard
               sectionRef={projectInfoRef}
@@ -5113,6 +5102,15 @@ export default function StructuralPage() {
               onClearProject={handleClearProject}
             />
           )}
+
+          {/* ── SCHEMATIC PREVIEW CARD ── */}
+          <SchematicPreviewCard
+            svg={previewSchematicSvg}
+            isGenerating={isSchematicPreviewLoading}
+            isReady={isSchematicReady}
+            isSupported={schematicParams?.isSupported ?? true}
+            unsupportedMessage={schematicParams?.unsupportedReason}
+          />
         </div>
       )}
 
