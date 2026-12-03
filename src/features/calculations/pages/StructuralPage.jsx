@@ -1926,7 +1926,7 @@ export default function StructuralPage() {
       <ProjectToolsFlowHeader currentStep="structural" />
 
       {/* ── ACCORDION SECTIONS ── */}
-      <div className="space-y-4">
+      <div className="space-y-10">
         {/* ── SECTION 1: Standard and Condition ── */}
         <div className="border border-gray-300 rounded bg-white overflow-hidden">
           <button
@@ -4979,7 +4979,7 @@ export default function StructuralPage() {
       </div>
 
       {/* ── ACTION BUTTON: Calculate Results (Above Results Table) ── */}
-      <div className="mt-8 flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
+      <div className="mt-8 flex items-center justify-end gap-3 pt-[30px] border-t border-gray-200">
         <button
           type="button"
           onClick={handleCalculateClick}
@@ -5011,7 +5011,7 @@ export default function StructuralPage() {
         <div
           ref={resultsTableRef}
           id="calculation-results-section"
-          className="mt-8 space-y-6 scroll-mt-6"
+          className="mt-[30px] space-y-[30px] scroll-mt-6"
         >
           <ResultsTableView
             results={calculation.results}
