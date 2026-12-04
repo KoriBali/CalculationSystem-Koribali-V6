@@ -357,71 +357,76 @@ export function ProjectInformationCard({
                 </div>
               </div>
 
-              {/* Company (Visual Logo Selector for Report Cover: YS / YP) */}
-              <div className="pt-4 border-t border-gray-200">
-                <label className={`${LABEL_CLASS} mb-2.5`}>
-                  Company{" "}
-                  <span className="font-normal text-gray-500">
-                    (Cover Report Logo)
-                  </span>
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {BRAND_OPTIONS.map((brand) => {
-                    const isSelected =
-                      (projectInfo.brandType || "ys") === brand.id;
-                    return (
-                      <button
-                        key={brand.id}
-                        type="button"
-                        disabled={isSavedToDb}
-                        aria-disabled={isSavedToDb}
-                        onClick={() =>
-                          !isSavedToDb && onChangeField?.("brandType", brand.id)
-                        }
-                        className={`w-full text-left p-4 rounded border transition-colors flex flex-col gap-3 ${
-                          isSavedToDb
-                            ? isSelected
-                              ? "border-gray-300 bg-gray-100 text-gray-700 cursor-not-allowed select-none"
-                              : "border-gray-200 bg-gray-100/60 text-gray-400 opacity-60 cursor-not-allowed select-none"
-                            : isSelected
-                              ? "border-blue-500 bg-blue-50/60 text-blue-900 cursor-pointer"
-                              : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-xs md:text-sm font-medium">
-                            {brand.label}
-                          </span>
-                          {isSelected ? (
-                            <CheckCircle
-                              className={`w-4 h-4 shrink-0 ${
-                                isSavedToDb ? "text-gray-500" : "text-blue-500"
-                              }`}
-                            />
-                          ) : (
-                            <Circle className="w-4 h-4 text-gray-300 shrink-0" />
-                          )}
-                        </div>
-                        <div
-                          className={`w-full h-14 px-3 py-2 rounded border border-gray-200 flex items-center justify-center ${
-                            isSavedToDb ? "bg-gray-50" : "bg-white"
+              {/* Company (Visual Logo Selector for Report Cover: YS / YP — hidden, auto YS) */}
+              {false && (
+                <div className="pt-4 border-t border-gray-200">
+                  <label className={`${LABEL_CLASS} mb-2.5`}>
+                    Company{" "}
+                    <span className="font-normal text-gray-500">
+                      (Cover Report Logo)
+                    </span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {BRAND_OPTIONS.map((brand) => {
+                      const isSelected =
+                        (projectInfo.brandType || "ys") === brand.id;
+                      return (
+                        <button
+                          key={brand.id}
+                          type="button"
+                          disabled={isSavedToDb}
+                          aria-disabled={isSavedToDb}
+                          onClick={() =>
+                            !isSavedToDb &&
+                            onChangeField?.("brandType", brand.id)
+                          }
+                          className={`w-full text-left p-4 rounded border transition-colors flex flex-col gap-3 ${
+                            isSavedToDb
+                              ? isSelected
+                                ? "border-gray-300 bg-gray-100 text-gray-700 cursor-not-allowed select-none"
+                                : "border-gray-200 bg-gray-100/60 text-gray-400 opacity-60 cursor-not-allowed select-none"
+                              : isSelected
+                                ? "border-blue-500 bg-blue-50/60 text-blue-900 cursor-pointer"
+                                : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
                           }`}
                         >
-                          <img
-                            src={brand.logoSrc}
-                            alt={brand.logoAlt}
-                            className={`max-h-full max-w-full object-contain ${
-                              isSavedToDb && !isSelected
-                                ? "grayscale opacity-65"
-                                : ""
+                          <div className="flex items-center justify-between w-full">
+                            <span className="text-xs md:text-sm font-medium">
+                              {brand.label}
+                            </span>
+                            {isSelected ? (
+                              <CheckCircle
+                                className={`w-4 h-4 shrink-0 ${
+                                  isSavedToDb
+                                    ? "text-gray-500"
+                                    : "text-blue-500"
+                                }`}
+                              />
+                            ) : (
+                              <Circle className="w-4 h-4 text-gray-300 shrink-0" />
+                            )}
+                          </div>
+                          <div
+                            className={`w-full h-14 px-3 py-2 rounded border border-gray-200 flex items-center justify-center ${
+                              isSavedToDb ? "bg-gray-50" : "bg-white"
                             }`}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
+                          >
+                            <img
+                              src={brand.logoSrc}
+                              alt={brand.logoAlt}
+                              className={`max-h-full max-w-full object-contain ${
+                                isSavedToDb && !isSelected
+                                  ? "grayscale opacity-65"
+                                  : ""
+                              }`}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         )}

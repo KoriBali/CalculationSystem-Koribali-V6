@@ -2150,11 +2150,9 @@ export default function StructuralPage() {
       if (!prev || Object.keys(prev).length === 0) return prev;
       const next = { ...prev };
       let changed = false;
-      const keys = [
-        targetArm?.idArm,
-        targetArm?.id,
-        String(armIdx + 1),
-      ].filter(Boolean);
+      const keys = [targetArm?.idArm, targetArm?.id, String(armIdx + 1)].filter(
+        Boolean,
+      );
       const fieldsToClear =
         field === "height" || field === "zHeight"
           ? ["height", "zHeight"]
@@ -2618,7 +2616,10 @@ export default function StructuralPage() {
                         if (isUnderGL) {
                           if (val !== "" && val !== "-") {
                             const num = Number(val);
-                            if (!Number.isNaN(num) && (num > -1 || num < -300)) {
+                            if (
+                              !Number.isNaN(num) &&
+                              (num > -1 || num < -300)
+                            ) {
                               poleConfigForm.setPoleConfigErrors((prev) => ({
                                 ...prev,
                                 lowestHeight: "Must be between -1 and -300 mm",
@@ -2635,7 +2636,7 @@ export default function StructuralPage() {
                           });
                         }
                       }}
-                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 disabled:cursor-not-allowed ${
+                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 ${
                         !isOnGL && poleConfigForm.poleConfigErrors?.lowestHeight
                           ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                           : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
@@ -2782,287 +2783,240 @@ export default function StructuralPage() {
                   {(poleForm.poles || []).map((pole, idx) => {
                     if (isTypeSUnderGL && idx === 1) return null;
                     return (
-                    <div
-                      key={pole.id || idx}
-                      className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
-                    >
-                      {/* Pole Card Header */}
-                      <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded bg-[#0f3d64] text-white text-[11px] font-bold flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                          <span className="text-xs font-semibold text-gray-900">
-                            Pole
-                          </span>
-                        </div>
+                      <div
+                        key={pole.id || idx}
+                        className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
+                      >
+                        {/* Pole Card Header */}
+                        <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                          <div className="flex items-center gap-2">
+                            <span className="w-5 h-5 rounded bg-[#0f3d64] text-white text-[11px] font-bold flex items-center justify-center">
+                              {idx + 1}
+                            </span>
+                            <span className="text-xs font-semibold text-gray-900">
+                              Pole
+                            </span>
+                          </div>
 
-                        {/* Top-right card action for Standard Mode: Reset to default spec per pole item */}
-                        {isStandard && isPoleModified(pole, idx) && (
-                          <button
-                            type="button"
-                            onClick={() => handleResetPole(idx)}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
-                            title="Reset this pole to default spec"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Reset to default spec</span>
-                          </button>
-                        )}
-
-                        {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
-                        {!isStandard && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleCopyPole(pole)}
-                              title="Copy Pole"
-                              className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handlePastePole(idx)}
-                              disabled={!poleClipboard}
-                              title="Paste Pole"
-                              className={`p-1.5 border rounded transition-colors ${
-                                poleClipboard
-                                  ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
-                                  : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
-                              }`}
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                            </button>
-                            <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
+                          {/* Top-right card action for Standard Mode: Reset to default spec per pole item */}
+                          {isStandard && isPoleModified(pole, idx) && (
                             <button
                               type="button"
                               onClick={() => handleResetPole(idx)}
-                              className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
-                              title="Reset Pole"
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                              title="Reset this pole to default spec"
                             >
-                              Reset
+                              <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                              <span>Reset to default spec</span>
                             </button>
-                            {poleForm.poles.length > 1 && (
+                          )}
+
+                          {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
+                          {!isStandard && (
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  requestDelete("Pole", () =>
-                                    handleDeletePole(idx),
-                                  )
-                                }
-                                className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
-                                title="Delete Pole"
+                                onClick={() => handleCopyPole(pole)}
+                                title="Copy Pole"
+                                className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                               >
-                                Delete
+                                <Copy className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Fields Grid */}
-                      {(() => {
-                        const poleErr =
-                          poleForm.poleErrors?.[pole.id] ||
-                          poleForm.poleErrors?.[String(idx + 1)] ||
-                          {};
-                        const poleType =
-                          pole.poleType || pole.type || "Straight";
-                        const isStraight =
-                          poleType.toLowerCase() === "straight";
-                        return (
-                          <div
-                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
-                              isStraight
-                                ? "xl:grid-cols-[1.5fr_1fr_1fr_0.95fr_0.95fr_0.95fr_0.65fr]"
-                                : "xl:grid-cols-[1.5fr_1.05fr_1.05fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr]"
-                            } gap-2.5`}
-                          >
-                            {/* Pole Name */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="Pole Name"
-                              >
-                                Pole Name{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <input
-                                id={`pole-${pole.id || idx + 1}-name`}
-                                type="text"
-                                value={pole.name || ""}
-                                onChange={(e) =>
-                                  poleForm.updatePole(
-                                    pole.id || String(idx + 1),
-                                    {
-                                      name: e.target.value,
-                                    },
-                                  )
-                                }
-                                className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                  poleErr.name
-                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                              <button
+                                type="button"
+                                onClick={() => handlePastePole(idx)}
+                                disabled={!poleClipboard}
+                                title="Paste Pole"
+                                className={`p-1.5 border rounded transition-colors ${
+                                  poleClipboard
+                                    ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                    : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
                                 }`}
-                              />
-                              {formatInlineError(poleErr.name) && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{formatInlineError(poleErr.name)}
-                                </p>
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                              </button>
+                              <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
+                              <button
+                                type="button"
+                                onClick={() => handleResetPole(idx)}
+                                className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                title="Reset Pole"
+                              >
+                                Reset
+                              </button>
+                              {poleForm.poles.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestDelete("Pole", () =>
+                                      handleDeletePole(idx),
+                                    )
+                                  }
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  title="Delete Pole"
+                                >
+                                  Delete
+                                </button>
                               )}
                             </div>
+                          )}
+                        </div>
 
-                            {/* Material */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="Material"
-                              >
-                                Material{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <FormSelect
-                                id={`pole-${pole.id || idx + 1}-material`}
-                                value={pole.material || "STK400"}
-                                onChange={(val) =>
-                                  poleForm.updatePole(
-                                    pole.id || String(idx + 1),
-                                    {
-                                      material: val,
-                                    },
-                                  )
-                                }
-                                options={MATERIAL_OPTIONS}
-                                className="h-10 !py-0 !rounded-md"
-                              />
-                            </div>
-
-                            {/* Pole Type */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="Pole Type"
-                              >
-                                Pole Type{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <FormSelect
-                                id={`pole-${pole.id || idx + 1}-poleType`}
-                                value={pole.poleType || pole.type || "Straight"}
-                                onChange={(newType) => {
-                                  const updates = {
-                                    poleType: newType,
-                                    type: newType,
-                                  };
-                                  if (newType.toLowerCase() === "straight") {
-                                    updates.upperDiameter =
-                                      pole.lowerDiameter ||
-                                      pole.upperDiameter ||
-                                      "";
-                                    updates.upperThickness =
-                                      pole.lowerThickness ||
-                                      pole.upperThickness ||
-                                      "";
-                                  }
-                                  poleForm.updatePole(
-                                    pole.id || String(idx + 1),
-                                    updates,
-                                  );
-                                }}
-                                options={POLE_TYPE_OPTIONS}
-                                className="h-10 !py-0 !rounded-md"
-                              />
-                            </div>
-
-                            {/* Diameter (Lower / Straight) */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title={
-                                  isStraight ? "Diameter" : "Lower Diameter"
-                                }
-                              >
-                                {isStraight ? "Diameter" : "Lower Diameter"}{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <div className="relative">
+                        {/* Fields Grid */}
+                        {(() => {
+                          const poleErr =
+                            poleForm.poleErrors?.[pole.id] ||
+                            poleForm.poleErrors?.[String(idx + 1)] ||
+                            {};
+                          const poleType =
+                            pole.poleType || pole.type || "Straight";
+                          const isStraight =
+                            poleType.toLowerCase() === "straight";
+                          return (
+                            <div
+                              className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
+                                isStraight
+                                  ? "xl:grid-cols-[1.5fr_1fr_1fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                                  : "xl:grid-cols-[1.5fr_1.05fr_1.05fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                              } gap-2.5`}
+                            >
+                              {/* Pole Name */}
+                              <div>
+                                <label
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                  title="Pole Name"
+                                >
+                                  Pole Name{" "}
+                                  <span className="text-red-500 font-semibold">
+                                    *
+                                  </span>
+                                </label>
                                 <input
-                                  id={`pole-${pole.id || idx + 1}-lowerDiameter`}
-                                  type="number"
-                                  value={pole.lowerDiameter || ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
+                                  id={`pole-${pole.id || idx + 1}-name`}
+                                  type="text"
+                                  value={pole.name || ""}
+                                  onChange={(e) =>
                                     poleForm.updatePole(
                                       pole.id || String(idx + 1),
                                       {
-                                        lowerDiameter: val,
-                                        ...(isStraight && {
-                                          upperDiameter: val,
-                                        }),
+                                        name: e.target.value,
                                       },
-                                    );
-                                  }}
-                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                    poleErr.lowerDiameter ||
-                                    (isStraight && poleErr.upperDiameter)
+                                    )
+                                  }
+                                  className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    poleErr.name
                                       ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                                       : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
                                   }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
-                                </span>
+                                {formatInlineError(poleErr.name) && (
+                                  <p className="text-[10px] text-red-500 mt-1 truncate">
+                                    *{formatInlineError(poleErr.name)}
+                                  </p>
+                                )}
                               </div>
-                              {formatInlineError(
-                                poleErr.lowerDiameter ||
-                                  (isStraight && poleErr.upperDiameter),
-                              ) && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *
-                                  {formatInlineError(
-                                    poleErr.lowerDiameter ||
-                                      (isStraight && poleErr.upperDiameter),
-                                  )}
-                                </p>
-                              )}
-                            </div>
 
-                            {/* Upper Diameter (Taper only) */}
-                            {!isStraight && (
+                              {/* Material */}
                               <div>
                                 <label
                                   className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                  title="Upper Diameter"
+                                  title="Material"
                                 >
-                                  Upper Diameter{" "}
+                                  Material{" "}
+                                  <span className="text-red-500 font-semibold">
+                                    *
+                                  </span>
+                                </label>
+                                <FormSelect
+                                  id={`pole-${pole.id || idx + 1}-material`}
+                                  value={pole.material || "STK400"}
+                                  onChange={(val) =>
+                                    poleForm.updatePole(
+                                      pole.id || String(idx + 1),
+                                      {
+                                        material: val,
+                                      },
+                                    )
+                                  }
+                                  options={MATERIAL_OPTIONS}
+                                  className="h-10 !py-0 !rounded-md"
+                                />
+                              </div>
+
+                              {/* Pole Type */}
+                              <div>
+                                <label
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                  title="Pole Type"
+                                >
+                                  Pole Type{" "}
+                                  <span className="text-red-500 font-semibold">
+                                    *
+                                  </span>
+                                </label>
+                                <FormSelect
+                                  id={`pole-${pole.id || idx + 1}-poleType`}
+                                  value={
+                                    pole.poleType || pole.type || "Straight"
+                                  }
+                                  onChange={(newType) => {
+                                    const updates = {
+                                      poleType: newType,
+                                      type: newType,
+                                    };
+                                    if (newType.toLowerCase() === "straight") {
+                                      updates.upperDiameter =
+                                        pole.lowerDiameter ||
+                                        pole.upperDiameter ||
+                                        "";
+                                      updates.upperThickness =
+                                        pole.lowerThickness ||
+                                        pole.upperThickness ||
+                                        "";
+                                    }
+                                    poleForm.updatePole(
+                                      pole.id || String(idx + 1),
+                                      updates,
+                                    );
+                                  }}
+                                  options={POLE_TYPE_OPTIONS}
+                                  className="h-10 !py-0 !rounded-md"
+                                />
+                              </div>
+
+                              {/* Diameter (Lower / Straight) */}
+                              <div>
+                                <label
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                  title={
+                                    isStraight ? "Diameter" : "Lower Diameter"
+                                  }
+                                >
+                                  {isStraight ? "Diameter" : "Lower Diameter"}{" "}
                                   <span className="text-red-500 font-semibold">
                                     *
                                   </span>
                                 </label>
                                 <div className="relative">
                                   <input
-                                    id={`pole-${pole.id || idx + 1}-upperDiameter`}
+                                    id={`pole-${pole.id || idx + 1}-lowerDiameter`}
                                     type="number"
-                                    value={pole.upperDiameter || ""}
-                                    onChange={(e) =>
+                                    value={pole.lowerDiameter || ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
                                       poleForm.updatePole(
                                         pole.id || String(idx + 1),
                                         {
-                                          upperDiameter: e.target.value,
+                                          lowerDiameter: val,
+                                          ...(isStraight && {
+                                            upperDiameter: val,
+                                          }),
                                         },
-                                      )
-                                    }
+                                      );
+                                    }}
                                     className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                      poleErr.upperDiameter
+                                      poleErr.lowerDiameter ||
+                                      (isStraight && poleErr.upperDiameter)
                                         ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                                         : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
                                     }`}
@@ -3071,98 +3025,98 @@ export default function StructuralPage() {
                                     mm
                                   </span>
                                 </div>
-                                {formatInlineError(poleErr.upperDiameter) && (
+                                {formatInlineError(
+                                  poleErr.lowerDiameter ||
+                                    (isStraight && poleErr.upperDiameter),
+                                ) && (
                                   <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *{formatInlineError(poleErr.upperDiameter)}
+                                    *
+                                    {formatInlineError(
+                                      poleErr.lowerDiameter ||
+                                        (isStraight && poleErr.upperDiameter),
+                                    )}
                                   </p>
                                 )}
                               </div>
-                            )}
 
-                            {/* Thickness (Lower / Straight) */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title={
-                                  isStraight ? "Thickness" : "Lower Thickness"
-                                }
-                              >
-                                {isStraight ? "Thickness" : "Lower Thickness"}{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <div className="relative">
-                                <input
-                                  id={`pole-${pole.id || idx + 1}-lowerThickness`}
-                                  type="number"
-                                  step="any"
-                                  value={pole.lowerThickness || ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    poleForm.updatePole(
-                                      pole.id || String(idx + 1),
-                                      {
-                                        lowerThickness: val,
-                                        ...(isStraight && {
-                                          upperThickness: val,
-                                        }),
-                                      },
-                                    );
-                                  }}
-                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                    poleErr.lowerThickness ||
-                                    (isStraight && poleErr.upperThickness)
-                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
-                                  }`}
-                                />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
-                                </span>
-                              </div>
-                              {formatInlineError(
-                                poleErr.lowerThickness ||
-                                  (isStraight && poleErr.upperThickness),
-                              ) && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *
-                                  {formatInlineError(
-                                    poleErr.lowerThickness ||
-                                      (isStraight && poleErr.upperThickness),
+                              {/* Upper Diameter (Taper only) */}
+                              {!isStraight && (
+                                <div>
+                                  <label
+                                    className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                    title="Upper Diameter"
+                                  >
+                                    Upper Diameter{" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </label>
+                                  <div className="relative">
+                                    <input
+                                      id={`pole-${pole.id || idx + 1}-upperDiameter`}
+                                      type="number"
+                                      value={pole.upperDiameter || ""}
+                                      onChange={(e) =>
+                                        poleForm.updatePole(
+                                          pole.id || String(idx + 1),
+                                          {
+                                            upperDiameter: e.target.value,
+                                          },
+                                        )
+                                      }
+                                      className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                        poleErr.upperDiameter
+                                          ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                          : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                      }`}
+                                    />
+                                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                                      mm
+                                    </span>
+                                  </div>
+                                  {formatInlineError(poleErr.upperDiameter) && (
+                                    <p className="text-[10px] text-red-500 mt-1 truncate">
+                                      *
+                                      {formatInlineError(poleErr.upperDiameter)}
+                                    </p>
                                   )}
-                                </p>
+                                </div>
                               )}
-                            </div>
 
-                            {/* Upper Thickness (Taper only) */}
-                            {!isStraight && (
+                              {/* Thickness (Lower / Straight) */}
                               <div>
                                 <label
                                   className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                  title="Upper Thickness"
+                                  title={
+                                    isStraight ? "Thickness" : "Lower Thickness"
+                                  }
                                 >
-                                  Upper Thickness{" "}
+                                  {isStraight ? "Thickness" : "Lower Thickness"}{" "}
                                   <span className="text-red-500 font-semibold">
                                     *
                                   </span>
                                 </label>
                                 <div className="relative">
                                   <input
-                                    id={`pole-${pole.id || idx + 1}-upperThickness`}
+                                    id={`pole-${pole.id || idx + 1}-lowerThickness`}
                                     type="number"
                                     step="any"
-                                    value={pole.upperThickness || ""}
-                                    onChange={(e) =>
+                                    value={pole.lowerThickness || ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
                                       poleForm.updatePole(
                                         pole.id || String(idx + 1),
                                         {
-                                          upperThickness: e.target.value,
+                                          lowerThickness: val,
+                                          ...(isStraight && {
+                                            upperThickness: val,
+                                          }),
                                         },
-                                      )
-                                    }
+                                      );
+                                    }}
                                     className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                      poleErr.upperThickness
+                                      poleErr.lowerThickness ||
+                                      (isStraight && poleErr.upperThickness)
                                         ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                                         : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
                                     }`}
@@ -3171,100 +3125,155 @@ export default function StructuralPage() {
                                     mm
                                   </span>
                                 </div>
-                                {formatInlineError(poleErr.upperThickness) && (
+                                {formatInlineError(
+                                  poleErr.lowerThickness ||
+                                    (isStraight && poleErr.upperThickness),
+                                ) && (
                                   <p className="text-[10px] text-red-500 mt-1 truncate">
-                                    *{formatInlineError(poleErr.upperThickness)}
+                                    *
+                                    {formatInlineError(
+                                      poleErr.lowerThickness ||
+                                        (isStraight && poleErr.upperThickness),
+                                    )}
                                   </p>
                                 )}
                               </div>
-                            )}
 
-                            {/* Height */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="Height"
-                              >
-                                Height{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <div className="relative">
-                                <input
-                                  id={`pole-${pole.id || idx + 1}-zHeight`}
-                                  type="number"
-                                  value={pole.zHeight || ""}
-                                  onChange={(e) =>
-                                    poleForm.updatePole(
-                                      pole.id || String(idx + 1),
-                                      {
-                                        zHeight: e.target.value,
-                                      },
-                                    )
-                                  }
-                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                    poleErr.zHeight
-                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
-                                  }`}
-                                />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
-                                </span>
-                              </div>
-                              {formatInlineError(poleErr.zHeight) && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{formatInlineError(poleErr.zHeight)}
-                                </p>
+                              {/* Upper Thickness (Taper only) */}
+                              {!isStraight && (
+                                <div>
+                                  <label
+                                    className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                    title="Upper Thickness"
+                                  >
+                                    Upper Thickness{" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </label>
+                                  <div className="relative">
+                                    <input
+                                      id={`pole-${pole.id || idx + 1}-upperThickness`}
+                                      type="number"
+                                      step="any"
+                                      value={pole.upperThickness || ""}
+                                      onChange={(e) =>
+                                        poleForm.updatePole(
+                                          pole.id || String(idx + 1),
+                                          {
+                                            upperThickness: e.target.value,
+                                          },
+                                        )
+                                      }
+                                      className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                        poleErr.upperThickness
+                                          ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                          : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                      }`}
+                                    />
+                                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                                      mm
+                                    </span>
+                                  </div>
+                                  {formatInlineError(
+                                    poleErr.upperThickness,
+                                  ) && (
+                                    <p className="text-[10px] text-red-500 mt-1 truncate">
+                                      *
+                                      {formatInlineError(
+                                        poleErr.upperThickness,
+                                      )}
+                                    </p>
+                                  )}
+                                </div>
                               )}
-                            </div>
 
-                            {/* Quantity */}
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="Quantity"
-                              >
-                                Quantity{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <div className="relative">
-                                <input
-                                  id={`pole-${pole.id || idx + 1}-quantity`}
-                                  type="number"
-                                  min="1"
-                                  value={pole.quantity || "1"}
-                                  onChange={(e) =>
-                                    poleForm.updatePole(
-                                      pole.id || String(idx + 1),
-                                      {
-                                        quantity: e.target.value,
-                                      },
-                                    )
-                                  }
-                                  className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                    poleErr.quantity
-                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
-                                  }`}
-                                />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  pcs
-                                </span>
+                              {/* Height */}
+                              <div>
+                                <label
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                  title="Height"
+                                >
+                                  Height{" "}
+                                  <span className="text-red-500 font-semibold">
+                                    *
+                                  </span>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id={`pole-${pole.id || idx + 1}-zHeight`}
+                                    type="number"
+                                    value={pole.zHeight || ""}
+                                    onChange={(e) =>
+                                      poleForm.updatePole(
+                                        pole.id || String(idx + 1),
+                                        {
+                                          zHeight: e.target.value,
+                                        },
+                                      )
+                                    }
+                                    className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      poleErr.zHeight
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
+                                  />
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                                    mm
+                                  </span>
+                                </div>
+                                {formatInlineError(poleErr.zHeight) && (
+                                  <p className="text-[10px] text-red-500 mt-1 truncate">
+                                    *{formatInlineError(poleErr.zHeight)}
+                                  </p>
+                                )}
                               </div>
-                              {formatInlineError(poleErr.quantity) && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{formatInlineError(poleErr.quantity)}
-                                </p>
-                              )}
+
+                              {/* Quantity */}
+                              <div>
+                                <label
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
+                                  title="Quantity"
+                                >
+                                  Quantity{" "}
+                                  <span className="text-red-500 font-semibold">
+                                    *
+                                  </span>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id={`pole-${pole.id || idx + 1}-quantity`}
+                                    type="number"
+                                    min="1"
+                                    value={pole.quantity || "1"}
+                                    onChange={(e) =>
+                                      poleForm.updatePole(
+                                        pole.id || String(idx + 1),
+                                        {
+                                          quantity: e.target.value,
+                                        },
+                                      )
+                                    }
+                                    className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      poleErr.quantity
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
+                                  />
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                                    pcs
+                                  </span>
+                                </div>
+                                {formatInlineError(poleErr.quantity) && (
+                                  <p className="text-[10px] text-red-500 mt-1 truncate">
+                                    *{formatInlineError(poleErr.quantity)}
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
+                          );
+                        })()}
+                      </div>
                     );
                   })}
 
