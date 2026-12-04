@@ -38,7 +38,7 @@ function writeCache(data) {
 }
 
 async function fetchCouplingMaster() {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL;
+  const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
   const response = await fetch(`${baseUrl}/api/master/coupling`);
 
   if (!response.ok) {

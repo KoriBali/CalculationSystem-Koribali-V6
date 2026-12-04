@@ -478,8 +478,18 @@ export default function ProjectToolsPage() {
             {}
           : taper[selectedStandard]?.onGL?.[selectedHeight] || {};
 
-        let poleStandardHeightId = selectedHeightId || entry.standardId || "";
-        let poles = entry.poles || [];
+        const UUID_REGEX =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        let poleStandardHeightId = UUID_REGEX.test(
+          String(selectedHeightId || "").trim(),
+        )
+          ? String(selectedHeightId).trim()
+          : "";
+        let poles = (entry.poles || []).map((p, idx) => ({
+          ...p,
+          id: String(p.id || idx + 1),
+          name: p.name ? String(p.name).replace(/−/g, "-") : `Pole-${idx + 1}`,
+        }));
         let rawDirectObjects = entry.directObjects || [];
         let arms = entry.arms || [];
         let beData = null;
@@ -492,7 +502,11 @@ export default function ProjectToolsPage() {
             (opt) =>
               opt.id === underKey || opt.displayMeter === `${underKey} m`,
           );
-          let underGLHeightId = underOption?.heightId || null;
+          let underGLHeightId = UUID_REGEX.test(
+            String(underOption?.heightId || "").trim(),
+          )
+            ? String(underOption.heightId).trim()
+            : null;
           if (!underGLHeightId) {
             underGLHeightId = await resolveStandardHeightId({
               poleType: selectedStandard,
@@ -502,6 +516,16 @@ export default function ProjectToolsPage() {
           }
           if (underGLHeightId) {
             poleStandardHeightId = underGLHeightId;
+          }
+        } else if (!poleStandardHeightId) {
+          // Resolve On GL / Embedment height UUID dari backend bila selectedHeightId kosong
+          const onGLHeightId = await resolveStandardHeightId({
+            poleType: selectedStandard,
+            nominalHeight: selectedHeight,
+            isUnderGL: false,
+          });
+          if (onGLHeightId) {
+            poleStandardHeightId = onGLHeightId;
           }
         }
 
@@ -576,10 +600,15 @@ export default function ProjectToolsPage() {
                   typeof sp.material === "object"
                     ? sp.material?.name || "STK400"
                     : sp.material || sp.materialName || "STK400";
+                const matId =
+                  sp.materialId ||
+                  (typeof sp.material === "object" ? sp.material?.id : null) ||
+                  undefined;
 
                 return {
                   id: String(idx + 1),
-                  name: `Pole-${idx + 1}`,
+                  name: sp.name || `Pole-${idx + 1}`,
+                  ...(matId ? { materialId: matId } : {}),
                   material: matName,
                   poleType: poleTypeStr,
                   lowerDiameter: lowerDia,

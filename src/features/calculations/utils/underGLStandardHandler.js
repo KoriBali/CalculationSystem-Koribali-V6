@@ -85,11 +85,7 @@ export async function fetchStandardUnderGLPoles({
     if (Array.isArray(entry.poles) && entry.poles.length > 0) {
       return entry.poles.map((p, idx) => ({
         id: String(idx + 1),
-        name: p.name
-          ? p.name.includes("−")
-            ? `Pole-${idx + 1}`
-            : p.name
-          : `Pole-${idx + 1}`,
+        name: p.name ? String(p.name).replace(/−/g, "-") : `Pole-${idx + 1}`,
         material: p.material || "STK400",
         poleType: p.poleType || "Taper",
         lowerDiameter: String(p.lowerDiameter),
@@ -143,10 +139,15 @@ export async function fetchStandardUnderGLPoles({
       typeof sp.material === "object"
         ? sp.material?.name || "STK400"
         : sp.material || sp.materialName || "STK400";
+    const matId =
+      sp.materialId ||
+      (typeof sp.material === "object" ? sp.material?.id : null) ||
+      undefined;
 
     return {
       id: String(idx + 1),
-      name: `Pole-${idx + 1}`,
+      name: sp.name || `Pole-${idx + 1}`,
+      ...(matId ? { materialId: matId } : {}),
       material: matName,
       poleType: poleTypeStr,
       lowerDiameter: lowerDia,
@@ -169,11 +170,7 @@ export function getStandardOnGLPoles(shortCode, nominalHeight) {
   if (Array.isArray(entry.poles) && entry.poles.length > 0) {
     return entry.poles.map((p, idx) => ({
       id: String(idx + 1),
-      name: p.name
-        ? p.name.includes("−")
-          ? `Pole-${idx + 1}`
-          : p.name
-        : `Pole-${idx + 1}`,
+      name: p.name ? String(p.name).replace(/−/g, "-") : `Pole-${idx + 1}`,
       material: p.material || "STK400",
       poleType: p.poleType || "Taper",
       lowerDiameter: String(p.lowerDiameter),

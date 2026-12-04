@@ -42,7 +42,7 @@ function writeCache(data) {
 }
 
 async function fetchBootstrap() {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL;
+  const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
   const response = await fetch(`${baseUrl}/api/master/bootstrap`);
 
   if (!response.ok) {
@@ -162,7 +162,7 @@ export async function getMasterDesignStandards() {
   if (cached) return cached;
 
   if (!inFlightStandards) {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL;
+    const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
     inFlightStandards = fetch(`${baseUrl}/api/master/design-standards`)
       .then((res) => {
         if (!res.ok) throw new Error(`Status ${res.status}`);
@@ -189,7 +189,7 @@ export async function getMasterRegions() {
   if (cached) return cached;
 
   if (!inFlightRegions) {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL;
+    const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
     inFlightRegions = fetch(`${baseUrl}/api/master/regions`)
       .then((res) => {
         if (!res.ok) throw new Error(`Status ${res.status}`);
@@ -228,7 +228,7 @@ export async function getMasterPoleCategories() {
   if (cached) return cached;
 
   if (!inFlightPoleCategories) {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL;
+    const baseUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
     inFlightPoleCategories = fetch(`${baseUrl}/api/master/pole-categories`)
       .then((res) => {
         if (!res.ok) throw new Error(`Status ${res.status}`);

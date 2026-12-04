@@ -6,7 +6,10 @@ import {
   clearAuthSession,
 } from "../utils/auth";
 
-const baseURL = import.meta.env.VITE_API_BASE_URL;
+const baseURL = String(import.meta.env.VITE_API_BASE_URL || "").replace(
+  /\/+$/,
+  "",
+);
 
 const api = axios.create({ baseURL });
 

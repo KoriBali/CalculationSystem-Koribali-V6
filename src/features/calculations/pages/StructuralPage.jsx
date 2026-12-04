@@ -897,6 +897,23 @@ export default function StructuralPage() {
 
   const isOnGL = isStandard && !isEmbedment && !isUnderGL;
 
+  // Khusus tiang standard Type S (IS, LS, TS) pada mode Under GL,
+  // Pole ke-2 (segmen tanam bawah GL) disembunyikan secara tampilan di form saja
+  // sementara data tetap utuh di state/sessionStorage untuk kalkulasi & submit.
+  const standardPoleCode = String(
+    poleStandardForm.taperPoleStandard?.poleType ||
+      condition?.taperPoleType ||
+      "",
+  )
+    .toUpperCase()
+    .trim();
+  const isTypeSUnderGL =
+    isStandard &&
+    isUnderGL &&
+    (standardPoleCode === "IS" ||
+      standardPoleCode === "LS" ||
+      standardPoleCode === "TS");
+
   const isModifiedFromPreset = useMemo(() => {
     if (!isStandard || !standardPreset) return false;
     try {
@@ -1395,13 +1412,13 @@ export default function StructuralPage() {
     const num = Number(quickPoleCount);
     if (isNaN(num)) return;
     if (num < 1) {
-      calculation.showToast("At least 1 step pole is required.", "error");
+      calculation.showToast("At least 1 pole is required.", "error");
       return;
     }
     const count = Math.min(Math.max(1, num), 6);
     const currentLength = (poleForm.poles || []).length;
     if (count < currentLength) {
-      requestReduce("step poles", currentLength, count, () => {
+      requestReduce("poles", currentLength, count, () => {
         poleForm.setPoles((prev) => prev.slice(0, count));
         setQuickPoleCount("");
       });
@@ -2631,12 +2648,12 @@ export default function StructuralPage() {
                     <div className="flex items-center gap-3">
                       <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                         <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        {isStandard ? "Step Pole Details" : "Step Pole"}
+                        {isStandard ? "Pole Details" : "Pole"}
                       </h3>
                     </div>
                     {!isStandard && (
                       <p className="text-xs md:text-sm text-gray-500 mt-0.5">
-                        Configure up to 6 Step Poles with their respective
+                        Configure up to 6 Poles with their respective
                         specifications.
                       </p>
                     )}
@@ -2651,14 +2668,16 @@ export default function StructuralPage() {
                       value={quickPoleCount}
                       onChange={setQuickPoleCount}
                       onConfirm={handleQuickPoleCountOk}
-                      placeholder="Number of step poles"
+                      placeholder="Number of poles"
                       inputWidthClass="w-44"
                     />
                   )}
                 </div>
 
                 <div className="space-y-4">
-                  {(poleForm.poles || []).map((pole, idx) => (
+                  {(poleForm.poles || []).map((pole, idx) => {
+                    if (isTypeSUnderGL && idx === 1) return null;
+                    return (
                     <div
                       key={pole.id || idx}
                       className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
@@ -2670,7 +2689,7 @@ export default function StructuralPage() {
                             {idx + 1}
                           </span>
                           <span className="text-xs font-semibold text-gray-900">
-                            Step Pole
+                            Pole
                           </span>
                         </div>
 
@@ -2680,7 +2699,7 @@ export default function StructuralPage() {
                             type="button"
                             onClick={() => handleResetPole(idx)}
                             className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
-                            title="Reset this step pole to default spec"
+                            title="Reset this pole to default spec"
                           >
                             <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
                             <span>Reset to default spec</span>
@@ -2716,7 +2735,7 @@ export default function StructuralPage() {
                               type="button"
                               onClick={() => handleResetPole(idx)}
                               className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
-                              title="Reset Step Pole"
+                              title="Reset Pole"
                             >
                               Reset
                             </button>
@@ -2724,12 +2743,12 @@ export default function StructuralPage() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  requestDelete("Step Pole", () =>
+                                  requestDelete("Pole", () =>
                                     handleDeletePole(idx),
                                   )
                                 }
                                 className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
-                                title="Delete Step Pole"
+                                title="Delete Pole"
                               >
                                 Delete
                               </button>
@@ -3142,9 +3161,10 @@ export default function StructuralPage() {
                         );
                       })()}
                     </div>
-                  ))}
+                    );
+                  })}
 
-                  {/* Add Step Pole Button */}
+                  {/* Add Pole Button */}
                   {!isStandard && poleForm.poles.length < 6 && (
                     <button
                       type="button"
@@ -3152,7 +3172,7 @@ export default function StructuralPage() {
                       className="w-full py-3 rounded border border-dashed border-blue-800 text-blue-900 font-medium text-xs md:text-sm hover:bg-blue-50/50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Add Step Pole</span>
+                      <span>Add Pole</span>
                     </button>
                   )}
                 </div>
