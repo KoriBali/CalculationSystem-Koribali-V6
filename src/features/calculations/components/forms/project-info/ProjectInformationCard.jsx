@@ -28,7 +28,7 @@ const BRAND_OPTIONS = [
 ];
 
 const INPUT_CLASS =
-  "w-full h-10 px-3 md:px-4 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 disabled:cursor-not-allowed";
+  "w-full h-10 px-3 md:px-4 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200";
 
 const READONLY_INPUT_CLASS =
   "w-full h-10 px-3 md:px-4 rounded border border-gray-200 bg-gray-100 text-gray-600 placeholder:text-gray-400 text-xs md:text-sm outline-none cursor-not-allowed";
@@ -59,10 +59,10 @@ export function ProjectInformationCard({
 }) {
   const coverSectionRef = useRef(null);
   const [searchProjectNo, setSearchProjectNo] = useState(
-    projectInfo?.projectNo || coverInput?.projectNo || "",
+    coverInput?.projectNo ?? projectInfo?.projectNo ?? "",
   );
   const [searchHistoryNo, setSearchHistoryNo] = useState(
-    projectInfo?.historyNo || coverInput?.historyNo || "",
+    coverInput?.historyNo ?? projectInfo?.historyNo ?? "",
   );
   const [searchValidationError, setSearchValidationError] = useState({
     projectNo: false,
@@ -72,17 +72,23 @@ export function ProjectInformationCard({
 
   const isSalesforceLoaded = Boolean(projectInfo?.requestId);
 
-  // Sinkronkan input pencarian saat projectInfo / coverInput berubah (misal setelah reload session atau clear)
+  // Sinkronkan input pencarian saat coverInput / projectInfo berubah (tetap editable sebelum submit)
   useEffect(() => {
-    const nextProjectNo = projectInfo?.projectNo ?? coverInput?.projectNo ?? "";
-    const nextHistoryNo = projectInfo?.historyNo ?? coverInput?.historyNo ?? "";
+    const nextProjectNo =
+      coverInput?.projectNo !== undefined
+        ? coverInput.projectNo
+        : projectInfo?.projectNo || "";
+    const nextHistoryNo =
+      coverInput?.historyNo !== undefined
+        ? coverInput.historyNo
+        : projectInfo?.historyNo || "";
     setSearchProjectNo(nextProjectNo);
     setSearchHistoryNo(nextHistoryNo);
   }, [
-    projectInfo?.projectNo,
-    projectInfo?.historyNo,
     coverInput?.projectNo,
     coverInput?.historyNo,
+    projectInfo?.projectNo,
+    projectInfo?.historyNo,
   ]);
 
   const combinedPreview =
@@ -92,14 +98,14 @@ export function ProjectInformationCard({
 
   const hasAnyData = Boolean(
     isSalesforceLoaded ||
-      searchProjectNo.trim() ||
-      searchHistoryNo.trim() ||
-      String(coverInput?.requestSubject || "").trim() ||
-      String(coverInput?.recipient || "").trim() ||
-      String(coverInput?.title1 || "").trim() ||
-      String(coverInput?.title2 || "").trim() ||
-      String(coverInput?.title3 || "").trim() ||
-      String(coverInput?.date || "").trim(),
+    searchProjectNo.trim() ||
+    searchHistoryNo.trim() ||
+    String(coverInput?.requestSubject || "").trim() ||
+    String(coverInput?.recipient || "").trim() ||
+    String(coverInput?.title1 || "").trim() ||
+    String(coverInput?.title2 || "").trim() ||
+    String(coverInput?.title3 || "").trim() ||
+    String(coverInput?.date || "").trim(),
   );
 
   const handleSubmitSearch = async (e) => {
@@ -323,9 +329,7 @@ export function ProjectInformationCard({
               type="submit"
               disabled={isFetching || isSavedToDb}
               className={`h-10 px-5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap ${
-                highlight
-                  ? "ring-2 !ring-[#3399cc] bg-[#e6f3fb] shadow-md"
-                  : ""
+                highlight ? "ring-2 !ring-[#3399cc] bg-[#e6f3fb] shadow-md" : ""
               }`}
             >
               {isFetching ? (

@@ -89,7 +89,10 @@ import {
 import { ReportLoadingModal } from "../modals/ReportLoadingModal";
 import { ReportErrorModal } from "../modals/ReportErrorModal";
 import { CoverFieldEditModal } from "../modals/CoverFieldEditModal";
-import { saveProjectCalculationToDb } from "../../../calculations/services/salesforceProjectService";
+import {
+  saveProjectCalculationToDb,
+  saveProjectReportHeader,
+} from "../../../calculations/services/salesforceProjectService";
 import { forgetProjectToolsPath } from "../../../calculations/utils/requestsLastPath";
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
@@ -1156,6 +1159,7 @@ export function ReportView() {
     }
   });
   const [isSubmittingProject, setIsSubmittingProject] = useState(false);
+  const submittedCaseRef = useRef(null);
   const [showSalesforceRequiredModal, setShowSalesforceRequiredModal] =
     useState(false);
   const [showSubmitProjectModal, setShowSubmitProjectModal] = useState(false);
@@ -1404,18 +1408,42 @@ export function ReportView() {
         reportData?.straightPoleStandard || null,
       );
 
-      await saveProjectCalculationToDb({
+      // Endpoint 1: Simpan kalkulasi & buat case (skip jika retry dan caseId sudah tersimpan)
+      let savedCaseId =
+        submittedCaseRef.current?.requestId === latestInfo.requestId
+          ? submittedCaseRef.current?.caseId
+          : "";
+
+      if (!savedCaseId) {
+        const saveRes = await saveProjectCalculationToDb({
+          projectInfo: latestInfo,
+          condition: rawCondition,
+          poleConfig: rawPoleConfig,
+          poles: rawPoles,
+          directObjects: rawDirectObjects,
+          overheadWires: rawOverheadWires,
+          arms: rawArms,
+          taperPoleStandard: rawTaperPoleStandard,
+          straightPoleStandard: rawStraightPoleStandard,
+        });
+        savedCaseId = saveRes?.caseId || "";
+        if (savedCaseId) {
+          submittedCaseRef.current = {
+            requestId: latestInfo.requestId,
+            caseId: savedCaseId,
+          };
+        }
+      }
+
+      // Endpoint 2: Simpan Cover / Report Header untuk case yang baru dibuat
+      await saveProjectReportHeader({
+        requestId: latestInfo.requestId,
+        caseId: savedCaseId,
         projectInfo: latestInfo,
-        condition: rawCondition,
-        poleConfig: rawPoleConfig,
-        poles: rawPoles,
-        directObjects: rawDirectObjects,
-        overheadWires: rawOverheadWires,
-        arms: rawArms,
-        taperPoleStandard: rawTaperPoleStandard,
-        straightPoleStandard: rawStraightPoleStandard,
+        cover,
       });
 
+      submittedCaseRef.current = null;
       setIsProjectSubmitted(true);
       setShowSubmitProjectModal(false);
 
@@ -1478,7 +1506,8 @@ export function ReportView() {
       });
     } catch (err) {
       setShowSubmitProjectModal(false);
-      const detail = err?.response?.data?.detail;
+      const respData = err?.response?.data;
+      const detail = respData?.detail;
       const errMsg =
         typeof detail === "string"
           ? detail
@@ -1489,9 +1518,15 @@ export function ReportView() {
                     `${d?.loc ? d.loc.filter((p) => p !== "body").join(".") : "Field"}: ${d?.msg || "invalid"}`,
                 )
                 .join("\n")
-            : err?.response?.data?.message ||
-              err?.message ||
-              "Failed to submit project calculation.";
+            : detail && typeof detail === "object"
+              ? detail.message ||
+                detail.reason ||
+                detail.error ||
+                JSON.stringify(detail)
+              : respData?.message ||
+                respData?.error ||
+                err?.message ||
+                "Failed to submit project calculation.";
       setToast({
         message: errMsg,
         type: "error",

@@ -15,8 +15,10 @@
 
 import api from "../../../config/api";
 import {
+  getMasterData,
   getMasterDesignStandards,
   getMasterMaterials,
+  getMasterRegions,
 } from "./masterDataService";
 import { resolveStandardHeightId } from "./poleStandardService";
 import {
@@ -32,6 +34,8 @@ import {
 export const SALESFORCE_ENDPOINTS = {
   SEARCH_REQUESTS: "/api/requests",
   SAVE_CALCULATION_PROJECT: "/api/project-tools/calculation/pole/save",
+  REPORT_HEADER: (requestId, caseId) =>
+    `/api/requests/${encodeURIComponent(requestId)}/calculation-cases/${encodeURIComponent(caseId)}/report-header`,
 };
 
 // Filter statis default sesuai kontrak BE untuk pencarian request Salesforce
@@ -635,9 +639,180 @@ export async function saveProjectCalculationToDb({
     payload,
   );
 
+  const responseData = response?.data?.data ?? response?.data ?? {};
+  const caseId = extractSavedCaseId(responseData);
+
   return {
     saved: true,
     savedAt: new Date().toISOString(),
+    requestId,
+    caseId,
+    data: responseData,
+    payload,
+  };
+}
+
+/**
+ * Ekstrak `caseId` dari response POST /api/project-tools/calculation/pole/save.
+ */
+function extractSavedCaseId(saveData) {
+  if (!saveData || typeof saveData !== "object") return "";
+  const candidate =
+    saveData.caseId ??
+    saveData.case_id ??
+    saveData.case?.id ??
+    saveData.calculationCaseId ??
+    saveData.calculation_case_id ??
+    saveData.calculationCase?.id ??
+    saveData.calculation_case?.id ??
+    saveData.id ??
+    "";
+  return String(candidate || "").trim();
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve UUID master code (region / author / department) dari daftar master data.
+ */
+function resolveMasterCodeId(
+  list = [],
+  targetCode = "",
+  { fallbackFirstActive = false } = {},
+) {
+  const cleanTarget = String(targetCode || "").trim();
+  if (UUID_REGEX.test(cleanTarget)) return cleanTarget;
+
+  const items = Array.isArray(list) ? list : [];
+  if (!items.length) return "";
+
+  const lower = cleanTarget.toLowerCase();
+  if (lower) {
+    const matched = items.find((item) => {
+      const code = String(item?.code || "").trim().toLowerCase();
+      const name = String(item?.name || "").trim().toLowerCase();
+      const label = String(item?.label || "").trim().toLowerCase();
+      return code === lower || name === lower || label === lower;
+    });
+    if (matched?.id) return String(matched.id).trim();
+  }
+
+  if (fallbackFirstActive) {
+    const active = items.find((item) => item?.isActive !== false && item?.id);
+    if (active?.id) return String(active.id).trim();
+    if (items[0]?.id) return String(items[0].id).trim();
+  }
+
+  return "";
+}
+
+/**
+ * Endpoint 2: Simpan Cover / Report Header untuk case yang baru disimpan melalui
+ * PUT /api/requests/{request_id}/calculation-cases/{case_id}/report-header.
+ *
+ * Mengikuti skema OpenAPI `ReportHeaderWrite` saat ini (sementara tanpa `recipient` & `reportDate`).
+ */
+export async function saveProjectReportHeader({
+  requestId,
+  caseId,
+  projectInfo,
+  cover,
+}) {
+  const cleanRequestId = String(requestId || projectInfo?.requestId || "").trim();
+  const cleanCaseId = String(caseId || "").trim();
+
+  if (!cleanRequestId) {
+    throw new Error("Missing Request ID to save report cover header.");
+  }
+  if (!cleanCaseId) {
+    throw new Error(
+      "Calculation was saved, but server response did not return a caseId to save cover information.",
+    );
+  }
+
+  // Ambil master data untuk resolve UUID regionCodeId, authorCodeId, departmentCodeId
+  let masterData = null;
+  try {
+    masterData = await getMasterData();
+  } catch (err) {
+    console.warn("[saveProjectReportHeader] getMasterData failed:", err);
+  }
+
+  let regionList = masterData?.regionCodes || [];
+  if (!regionList.length) {
+    try {
+      regionList = await getMasterRegions();
+    } catch {}
+  }
+
+  const targetRegion =
+    String(cover?.region || projectInfo?.region || "").trim() ||
+    DEFAULT_MANAGEMENT_FIELDS.region;
+  const targetAuthor =
+    String(cover?.author || projectInfo?.author || "").trim() ||
+    DEFAULT_MANAGEMENT_FIELDS.author;
+  const targetDept =
+    String(
+      cover?.responsibleDepartment || projectInfo?.responsibleDepartment || "",
+    ).trim() || DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment;
+
+  const regionCodeId = resolveMasterCodeId(regionList, targetRegion, {
+    fallbackFirstActive: true,
+  });
+  const authorCodeId =
+    resolveMasterCodeId(masterData?.authorCodes || [], targetAuthor) || null;
+  const departmentCodeId =
+    resolveMasterCodeId(masterData?.departmentCodes || [], targetDept) || null;
+
+  if (!regionCodeId) {
+    throw new Error(
+      "Could not resolve Region master code ID to save cover information.",
+    );
+  }
+
+  const fallbackRequestNo =
+    String(projectInfo?.requestNo || "").trim() ||
+    (projectInfo?.projectNo && projectInfo?.historyNo
+      ? `${projectInfo.projectNo}-${projectInfo.historyNo}`
+      : String(projectInfo?.projectNo || "").trim());
+
+  const reportNumber =
+    String(cover?.reportNumber || cover?.calculationNumber || "").trim() ||
+    fallbackRequestNo;
+
+  const designRequestManagementNo = fallbackRequestNo || reportNumber;
+
+  const reportTitle1 =
+    String(cover?.title1 || cover?.projectName || "").trim() ||
+    String(projectInfo?.projectName || "").trim() ||
+    reportNumber;
+
+  const reportTitle2 =
+    String(cover?.title2 ?? cover?.coverTopText ?? "").trim() || null;
+
+  const reportTitle3 =
+    String(cover?.title3 ?? cover?.coverBottomText ?? "").trim() || null;
+
+  // Sesuai skema OpenAPI `ReportHeaderWrite` (sementara tanpa `recipient` & `reportDate`)
+  const payload = {
+    regionCodeId,
+    departmentCodeId,
+    authorCodeId,
+    reportNumber,
+    designRequestManagementNo,
+    reportTitle1,
+    reportTitle2,
+    reportTitle3,
+  };
+
+  const response = await api.put(
+    SALESFORCE_ENDPOINTS.REPORT_HEADER(cleanRequestId, cleanCaseId),
+    payload,
+  );
+
+  return {
+    saved: true,
     data: response?.data?.data ?? response?.data,
     payload,
   };
