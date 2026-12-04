@@ -51,11 +51,11 @@ export function ReportErrorModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 8 }}
           transition={{ type: "spring", damping: 25, stiffness: 350 }}
-          className="relative bg-white shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] border border-slate-100/80 w-full max-w-[420px] rounded-2xl p-6 sm:p-7 z-10"
+          className="relative bg-white shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] border border-slate-100/80 w-full max-w-[420px] rounded-md p-6 sm:p-7 z-10"
         >
           {/* Header with Icon and Title */}
           <div className="flex items-start gap-4">
-            <div className="flex-shrink-0 flex items-center justify-center w-11 h-11 rounded-xl shadow-xs bg-rose-50 text-rose-600 border border-rose-200/70">
+            <div className="flex-shrink-0 flex items-center justify-center w-11 h-11 rounded shadow-xs bg-rose-50 text-rose-600 border border-rose-200/70">
               <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
 
@@ -76,14 +76,14 @@ export function ReportErrorModal({
                 <button
                   type="button"
                   onClick={onBackToCalculation ? handleBack : onClose}
-                  className="px-5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   {onBackToCalculation ? "Back to Calculation" : "Cancel"}
                 </button>
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className="min-w-[96px] px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                  className="min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
                 >
                   Retry
                 </button>
@@ -93,14 +93,14 @@ export function ReportErrorModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="min-w-[96px] px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                  className="min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
                 >
                   Back to Calculation
                 </button>
@@ -109,7 +109,7 @@ export function ReportErrorModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-w-[96px] px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                className="min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
               >
                 Close
               </button>

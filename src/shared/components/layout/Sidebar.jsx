@@ -25,6 +25,9 @@ import {
 
 import { MENU_ITEMS, SPRING_TRANSITION } from "../../constants/layoutConstants";
 
+// Soft exponential ease-out curve for silky, non-bouncy sidebar motion
+const SIDEBAR_EASE = [0.22, 1, 0.36, 1];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ICON MAP
 // ─────────────────────────────────────────────────────────────────────────────
@@ -64,14 +67,12 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
         group
         relative
         flex items-center
+        w-full
         h-[46px]
+        px-3.5
+        rounded-md
+        overflow-hidden
         transition-colors duration-200
-
-        ${
-          isCollapsed
-            ? "justify-center w-11 mx-auto rounded-lg"
-            : "gap-3 px-3 mx-1 rounded-lg"
-        }
 
         ${isActive ? "text-white" : "text-white/65 hover:text-white"}
       `}
@@ -83,7 +84,7 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
           className="
             absolute inset-0
             bg-white/15
-            rounded-lg
+            rounded-md
             z-0
           "
           transition={SPRING_TRANSITION}
@@ -95,7 +96,7 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
         <div
           className="
             absolute inset-0
-            rounded-lg
+            rounded-md
             bg-transparent
             group-hover:bg-white/[0.07]
             transition-colors duration-200
@@ -104,7 +105,7 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
         />
       )}
 
-      {/* Icon */}
+      {/* Icon — pinned at a constant 26px left offset so it never jumps on collapse */}
       <item.icon
         size={20}
         strokeWidth={1.9}
@@ -117,31 +118,41 @@ function NavItem({ item, path, isActive, isCollapsed, layoutId }) {
         `}
       />
 
-      {/* Label */}
-      {!isCollapsed && (
-        <span
-          className={`
-            relative z-10
-            whitespace-nowrap
+      {/* Label — softly fades & glides without shifting the icon */}
+      <motion.span
+        initial={false}
+        animate={{
+          opacity: isCollapsed ? 0 : 1,
+          x: isCollapsed ? -6 : 0,
+        }}
+        transition={{
+          duration: isCollapsed ? 0.15 : 0.26,
+          delay: isCollapsed ? 0 : 0.06,
+          ease: SIDEBAR_EASE,
+        }}
+        aria-hidden={isCollapsed}
+        className={`
+          ml-3
+          relative z-10
+          whitespace-nowrap
 
-            text-[13px]
-            lg:text-sm
+          text-[13px]
+          lg:text-sm
 
-            leading-5
-            tracking-normal
+          leading-5
+          tracking-normal
 
-            transition-transform duration-200
+          transition-transform duration-200
 
-            ${
-              isActive
-                ? "font-semibold"
-                : "font-medium group-hover:translate-x-[1px]"
-            }
-          `}
-        >
-          {item.name}
-        </span>
-      )}
+          ${
+            isActive
+              ? "font-semibold"
+              : "font-medium group-hover:translate-x-[1px]"
+          }
+        `}
+      >
+        {item.name}
+      </motion.span>
     </NavLink>
   );
 }
@@ -159,31 +170,31 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
 
   return (
     <div
-      className={`
+      className="
         flex items-center
         h-16 md:h-20
+        px-3
         border-b border-white/10
-
-        ${isCollapsed ? "justify-center px-0" : "px-4"}
-      `}
+        overflow-hidden
+      "
     >
-      {/* Brand */}
+      {/* Brand — logo circle sits at a fixed 16px left offset (centered in 72px collapsed) */}
       <button
         type="button"
         onClick={handleClick}
         aria-label="Go to home"
-        className={`
+        className="
           flex items-center
+          flex-1
           min-w-0
+          overflow-hidden
+          rounded-md
+          p-1
+          cursor-pointer
 
-          rounded-lg
-          py-1.5
-
-          transition-colors
+          transition-colors duration-200
           hover:bg-white/[0.05]
-
-          ${isCollapsed ? "justify-center px-1" : "gap-3 px-1.5 pr-2"}
-        `}
+        "
       >
         {/* Logo */}
         <span
@@ -214,62 +225,61 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
           />
         </span>
 
-        {/* Company name */}
-        {!isCollapsed && (
-          <motion.div
-            initial={{
-              opacity: 0,
-              x: -8,
-            }}
-            animate={{
-              opacity: 1,
-              x: 0,
-            }}
-            transition={{
-              duration: 0.2,
-            }}
+        {/* Company name — smooth fade & gentle glide on collapse/expand */}
+        <motion.div
+          initial={false}
+          animate={{
+            opacity: isCollapsed ? 0 : 1,
+            x: isCollapsed ? -8 : 0,
+          }}
+          transition={{
+            duration: isCollapsed ? 0.16 : 0.28,
+            delay: isCollapsed ? 0 : 0.06,
+            ease: SIDEBAR_EASE,
+          }}
+          aria-hidden={isCollapsed}
+          className="
+            ml-3
+            min-w-0
+            flex flex-col
+            items-start
+            justify-center
+          "
+        >
+          <span
             className="
-              min-w-0
-              flex flex-col
-              items-start
-              justify-center
+              text-[15px]
+              lg:text-base
+
+              leading-tight
+              font-bold
+              tracking-[0.01em]
+
+              text-white
+              whitespace-nowrap
             "
           >
-            <span
-              className="
-                text-[15px]
-                lg:text-base
+            KORIBALI
+          </span>
 
-                leading-tight
-                font-bold
-                tracking-[0.01em]
+          <span
+            className="
+              mt-1
 
-                text-white
-                whitespace-nowrap
-              "
-            >
-              KORIBALI
-            </span>
+              text-[10px]
+              lg:text-[11px]
 
-            <span
-              className="
-                mt-1
+              leading-none
+              font-medium
+              tracking-[0.02em]
 
-                text-[10px]
-                lg:text-[11px]
-
-                leading-none
-                font-medium
-                tracking-[0.02em]
-
-                text-white/50
-                whitespace-nowrap
-              "
-            >
-              Calculation System
-            </span>
-          </motion.div>
-        )}
+              text-white/50
+              whitespace-nowrap
+            "
+          >
+            Calculation System
+          </span>
+        </motion.div>
       </button>
 
       {/* Mobile close button */}
@@ -286,7 +296,7 @@ function SidebarLogo({ isCollapsed, onClose, onLogoClick }) {
 
             w-9 h-9
 
-            rounded-lg
+            rounded-md
 
             text-white/60
             hover:text-white
@@ -328,6 +338,7 @@ export function MobileSidebar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.26, ease: "easeOut" }}
             onClick={onClose}
             className="
               fixed inset-0
@@ -342,7 +353,7 @@ export function MobileSidebar({
             initial={{ x: -260 }}
             animate={{ x: 0 }}
             exit={{ x: -260 }}
-            transition={SPRING_TRANSITION}
+            transition={{ duration: 0.32, ease: SIDEBAR_EASE }}
             className="
               fixed
               top-0 left-0 bottom-0
@@ -370,7 +381,7 @@ export function MobileSidebar({
             />
 
             {/* Navigation */}
-            <nav className="flex-1 px-2.5 pt-4 space-y-1">
+            <nav className="flex-1 px-3 pt-4 space-y-1">
               {visibleMenuItems.map((item) => {
                 const path = getMenuPath(item.path);
 
@@ -419,16 +430,21 @@ export function DesktopSidebar({
 
   return (
     <motion.aside
+      initial={false}
       animate={{
         width: isCollapsed ? 72 : 224,
       }}
-      transition={SPRING_TRANSITION}
+      transition={{
+        duration: 0.34,
+        ease: SIDEBAR_EASE,
+      }}
       className="
         sticky top-0
 
         h-screen
 
         shrink-0
+        overflow-hidden
 
         flex flex-col
 
@@ -449,7 +465,7 @@ export function DesktopSidebar({
       <SidebarLogo isCollapsed={isCollapsed} onLogoClick={onLogoClick} />
 
       {/* Navigation */}
-      <nav className="flex-1 px-2.5 pt-4 space-y-1">
+      <nav className="flex-1 px-3 pt-4 space-y-1">
         {visibleMenuItems.map((item) => {
           const path = getMenuPath(item.path);
 
@@ -492,7 +508,8 @@ export function DesktopSidebar({
           hover:text-white
           hover:bg-white/[0.08]
 
-          transition-colors
+          transition-colors duration-200
+          cursor-pointer
 
           group
         "
@@ -501,9 +518,9 @@ export function DesktopSidebar({
           size={18}
           strokeWidth={1.8}
           className={`
-            transition-transform duration-300
+            transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)]
 
-            ${isCollapsed ? "rotate-180" : ""}
+            ${isCollapsed ? "rotate-180" : "rotate-0"}
           `}
         />
       </button>

@@ -27,7 +27,7 @@ export function ReportLoadingModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="relative w-full max-w-sm rounded-2xl bg-white p-7 shadow-xl border border-slate-100 flex flex-col items-center text-center"
+          className="relative w-full max-w-sm rounded-md bg-white p-7 shadow-xl border border-slate-100 flex flex-col items-center text-center"
         >
           {/* Elegant Spinner */}
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#0d3b66]">

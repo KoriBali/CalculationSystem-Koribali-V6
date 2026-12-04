@@ -15,7 +15,7 @@
  */
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet";
 import {
   CheckCircle,
@@ -40,10 +40,13 @@ import {
   getUnderGLKey,
 } from "../utils/underGLStandardHandler";
 import { resolveStandardHeightId } from "../services/poleStandardService";
+import { ToastModal } from "../components/modals/ToastModal";
 
 export default function ProjectToolsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const previewRef = useRef(null);
+  const [toast, setToast] = useState(null);
 
   // Pengambilan data master standar dari backend API (dengan fallback katalog otomatis)
   const { heightOptionsByStandard } = usePoleStandardData();
@@ -97,6 +100,18 @@ export default function ProjectToolsPage() {
   const [hasStandardError, setHasStandardError] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
+
+  // Tampilkan notifikasi sukses jika baru selesai submit project dari halaman Report
+  useEffect(() => {
+    if (!location.state?.submittedToast) return;
+    setToast(location.state.submittedToast);
+    setSelectedStandard("");
+    setSelectedHeight("");
+    setSelectedHeightId("");
+    setSelectedGroundPosition("onGL");
+    setHasStandardError(false);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state?.submittedToast, location.pathname, navigate]);
 
   // Preload semua gambar diagram SVG standar saat browser idle agar instan saat dipilih
   useEffect(() => {
@@ -288,6 +303,8 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_reportSnapshot");
       sessionStorage.removeItem("lighting-project_report");
       sessionStorage.removeItem("lighting-project_schematic_data");
+      sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
+      sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
     } catch {}
 
     if (selectedStandard === shortCode && selectedHeight === heightKey) {
@@ -354,6 +371,8 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_reportSnapshot");
       sessionStorage.removeItem("lighting-project_report");
       sessionStorage.removeItem("lighting-project_schematic_data");
+      sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
+      sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
     } catch {}
 
     setSelectedStandard(shortCode);
@@ -505,8 +524,12 @@ export default function ProjectToolsPage() {
               // Pole-1 (Step 1) adalah segmen teratas (elevasi/height tertinggi),
               // Pole-N (Step N) adalah segmen terbawah (elevasi/height terendah di atas GL).
               const sortedStepPoles = [...beData.stepPoles].sort((a, b) => {
-                const elevA = Number(a.topElevationM ?? a.elevationM ?? a.zHeight ?? a.height ?? 0);
-                const elevB = Number(b.topElevationM ?? b.elevationM ?? b.zHeight ?? b.height ?? 0);
+                const elevA = Number(
+                  a.topElevationM ?? a.elevationM ?? a.zHeight ?? a.height ?? 0,
+                );
+                const elevB = Number(
+                  b.topElevationM ?? b.elevationM ?? b.zHeight ?? b.height ?? 0,
+                );
                 if (elevA && elevB && elevA !== elevB) {
                   return elevB - elevA;
                 }
@@ -920,6 +943,8 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem("lighting-project_reportSnapshot");
         sessionStorage.removeItem("lighting-project_report");
         sessionStorage.removeItem("lighting-project_schematic_data");
+        sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
+        sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
 
         // Clear all standard preset configurations so custom mode starts 100% fresh / blank
         clearStandardPresetData();
@@ -969,11 +994,11 @@ export default function ProjectToolsPage() {
           }`}
         >
           <div className="mb-3.5 pb-2 border-b border-gray-200 flex items-center justify-between gap-2">
-            <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+            <h2 className="text-xs md:text-sm font-medium text-[#0d3b66]">
               Select Pole Standard
             </h2>
             {hasStandardError && (
-              <span className="text-[11px] md:text-xs font-semibold text-red-600 animate-pulse">
+              <span className="text-[11px] md:text-xs font-reguler text-red-600 animate-pulse">
                 *Select pole standard first
               </span>
             )}
@@ -988,7 +1013,7 @@ export default function ProjectToolsPage() {
               >
                 {/* Group Header */}
                 <div className="mb-2.5 px-0.5">
-                  <span className="text-xs font-semibold text-gray-800 tracking-wide">
+                  <span className="text-xs font-medium text-gray-800 tracking-wide">
                     {group.title}
                   </span>
                 </div>
@@ -1012,11 +1037,7 @@ export default function ProjectToolsPage() {
                       <div
                         key={item.key}
                         onClick={() =>
-                          handleSelectItem(
-                            group.type,
-                            item.key,
-                            item.heightId,
-                          )
+                          handleSelectItem(group.type, item.key, item.heightId)
                         }
                         className={`w-full rounded-lg border px-3 py-2 text-xs md:text-sm bg-white transition-all cursor-pointer ${
                           isSelected
@@ -1102,7 +1123,7 @@ export default function ProjectToolsPage() {
           <div className="border border-gray-300 rounded-lg p-3.5 sm:p-4 flex flex-col bg-white shadow-xs h-[660px] md:h-[660px] xl:h-[695px]">
             {/* Header Bar: Pure Diagram Preview (tanpa dropdown Ground Position) */}
             <div className="flex items-center justify-between gap-2.5 mb-3.5 pb-2 border-b border-gray-200">
-              <h2 className="text-xs md:text-sm font-semibold text-gray-900 shrink-0">
+              <h2 className="text-xs md:text-sm font-medium text-[#0d3b66] shrink-0">
                 Pole Diagram Preview
               </h2>
             </div>
@@ -1114,7 +1135,7 @@ export default function ProjectToolsPage() {
               }`}
             >
               {!selectedStandard ? (
-                <div className="text-center text-gray-400 text-sm md:text-base font-medium select-none py-12">
+                <div className="text-center text-gray-400 text-sm xl:text-base font-medium select-none py-12">
                   <p>
                     Select a pole standard type from the list to preview the
                     diagram.
@@ -1216,6 +1237,8 @@ export default function ProjectToolsPage() {
           </div>
         </div>
       </div>
+
+      <ToastModal toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

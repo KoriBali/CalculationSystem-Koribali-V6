@@ -106,7 +106,7 @@ export default function ProjectToolsSetupPage() {
         if (parsed.designType) return parsed.designType;
       }
       const existing = JSON.parse(
-        sessionStorage.getItem(`${projectType}_condition`) || "{}"
+        sessionStorage.getItem(`${projectType}_condition`) || "{}",
       );
       if (existing.poleType) return existing.poleType;
     } catch {
@@ -121,7 +121,7 @@ export default function ProjectToolsSetupPage() {
   const persistSetup = (
     nextWorkType = workType,
     nextDesignType = designType,
-    { resetPoleType = false } = {}
+    { resetPoleType = false } = {},
   ) => {
     sessionStorage.setItem(
       storageKey,
@@ -130,13 +130,13 @@ export default function ProjectToolsSetupPage() {
         workType: nextWorkType,
         designType: nextDesignType,
         updatedAt: new Date().toISOString(),
-      })
+      }),
     );
     sessionStorage.setItem("projectType", projectType);
     sessionStorage.setItem("projectMode", nextWorkType);
     sessionStorage.setItem(
       `${projectType}_workflow`,
-      JSON.stringify({ projectMode: nextWorkType, withReport: false })
+      JSON.stringify({ projectMode: nextWorkType, withReport: false }),
     );
 
     let existingCondition = {};
@@ -173,7 +173,7 @@ export default function ProjectToolsSetupPage() {
           existingCondition.foundationEnabled !== undefined
             ? existingCondition.foundationEnabled
             : false,
-      })
+      }),
     );
     sessionStorage.setItem(
       `${projectType}_calculation_config`,
@@ -182,7 +182,7 @@ export default function ProjectToolsSetupPage() {
         opening: true,
         baseplate: existingCondition.baseplateEnabled === true,
         foundation: false,
-      })
+      }),
     );
   };
 
@@ -260,7 +260,9 @@ export default function ProjectToolsSetupPage() {
   };
 
   const isDrawing = workType === "drawing";
-  const nextLabel = isDrawing ? "Next: Drawing General" : "Next: Initial Condition Input";
+  const nextLabel = isDrawing
+    ? "Next: Drawing General"
+    : "Next: Initial Condition Input";
   const nextHint = isDrawing
     ? "Next, you will enter general drawing information and configure the drawing components."
     : designType === "standard"
@@ -299,7 +301,8 @@ export default function ProjectToolsSetupPage() {
             <div>
               <SectionTitle>Project Setup</SectionTitle>
               <p className="mb-4 text-[12px] md:text-[13px] text-gray-500">
-                Choose the type of work to start for this {projectTitle.toLowerCase()}.
+                Choose the type of work to start for this{" "}
+                {projectTitle.toLowerCase()}.
               </p>
               <SectionCard>
                 <p className="mb-3 md:mb-4 text-xs md:text-sm font-medium text-gray-700">
@@ -336,7 +339,8 @@ export default function ProjectToolsSetupPage() {
             <div>
               <SectionTitle>Design Type</SectionTitle>
               <p className="mb-4 text-[12px] md:text-[13px] text-gray-500">
-                Choose whether to use standard predefined specifications or customize your own.
+                Choose whether to use standard predefined specifications or
+                customize your own.
               </p>
               <SectionCard>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -11,6 +11,24 @@ import { findRequestOfCase } from "../data/requestStore";
 import * as Utils from "../utils";
 import { normalizeCover } from "../../report/utils/reportFormatters";
 
+// Normalizes calculation inputs into a stable JSON string so equivalent values
+// (e.g., 195 vs "195", whitespace, or object key order) produce the exact same
+// fingerprint and never trigger unnecessary recalculations.
+const normalizeForFingerprint = (val) => {
+  if (val === null || val === undefined) return "";
+  if (Array.isArray(val)) return val.map(normalizeForFingerprint);
+  if (typeof val === "object") {
+    const sorted = {};
+    for (const key of Object.keys(val).sort()) {
+      sorted[key] = normalizeForFingerprint(val[key]);
+    }
+    return sorted;
+  }
+  if (typeof val === "number") return Number.isFinite(val) ? String(val) : "";
+  if (typeof val === "string") return val.trim();
+  return val;
+};
+
 // Orchestrates pole calculation — validates, calls API, maps errors back to UI
 export function usePoleCalculation({
   poleForm,
@@ -119,12 +137,8 @@ export function usePoleCalculation({
     }
   }, [results, isCalculated, setIsCalculated, projectType]);
 
-  // Any actual content edit to the underlying pole/object/wire/arm/standard/config data
-  // after a calculation invalidates it.
-  // We compare serialized content rather than raw references to avoid false positives
-  // during page mount, catalog hydration, or case switching.
-  const prevDepsJsonRef = useRef(null);
-  useEffect(() => {
+  // Compute a stable fingerprint of all calculation-relevant inputs
+  const computeInputsFingerprint = () => {
     const currentDeps = [
       condition,
       poleForm.poles,
@@ -136,28 +150,45 @@ export function usePoleCalculation({
       poleStandardForm.straightPoleStandard,
       poleConfigForm.poleConfig,
     ];
-
-    let currentJson = "";
     try {
-      currentJson = JSON.stringify(currentDeps);
+      return JSON.stringify(normalizeForFingerprint(currentDeps));
     } catch {
-      currentJson = "";
+      return "";
     }
+  };
+
+  // Compare current input values against the last calculated fingerprint.
+  // - If values differ from the last calculation: mark stale (Recalculate needed),
+  //   while KEEPING the last calculated fingerprint so reverting edits back to the
+  //   exact same values restores "up to date" without forcing a recalculation.
+  // - If values match the last calculation and results exist: stay calculated.
+  const prevDepsJsonRef = useRef(null);
+  useEffect(() => {
+    const currentJson = computeInputsFingerprint();
+    const savedFingerprint = sessionStorage.getItem(
+      `${projectType}_calculatedInputsFingerprint`,
+    );
+    const hasStoredResults = Boolean(
+      results && results.length > 0 && displayResult,
+    );
 
     if (prevDepsJsonRef.current === null) {
       prevDepsJsonRef.current = currentJson;
-      const savedFingerprint = sessionStorage.getItem(
-        `${projectType}_calculatedInputsFingerprint`,
-      );
-      if (!savedFingerprint || savedFingerprint !== currentJson) {
-        if (isCalculated || (results && results.length > 0)) {
-          setIsCalculated(false);
-          setIsInputsChanged(true);
-          hasCalculatedRef.current = false;
-          // Keep previous results and schematic visible so user can still reference them while editing inputs
-          sessionStorage.removeItem(`${projectType}_isCalculatedPole`);
+      if (savedFingerprint && hasStoredResults && savedFingerprint === currentJson) {
+        if (!isCalculated || isInputsChanged) {
+          setIsCalculated(true);
+          setIsInputsChanged(false);
+          hasCalculatedRef.current = true;
+          sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
           notifyCalculationProgressChanged();
         }
+      } else if (isCalculated || (results && results.length > 0)) {
+        setIsCalculated(false);
+        setIsInputsChanged(true);
+        hasCalculatedRef.current = false;
+        // Keep previous results and schematic visible so user can still reference them while editing inputs
+        sessionStorage.removeItem(`${projectType}_isCalculatedPole`);
+        notifyCalculationProgressChanged();
       }
       return;
     }
@@ -167,12 +198,25 @@ export function usePoleCalculation({
 
     if (!hasChanged) return;
 
+    // If user reverted inputs back to the exact values of the last calculation,
+    // restore the up-to-date calculated state — no recalculation needed.
+    if (savedFingerprint && hasStoredResults && savedFingerprint === currentJson) {
+      setIsInputsChanged(false);
+      setIsCalculated(true);
+      hasCalculatedRef.current = true;
+      setCalculationError(null);
+      sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
+      notifyCalculationProgressChanged();
+      return;
+    }
+
+    // Inputs differ from the last calculated snapshot — mark as needing recalculation
+    // while retaining `calculatedInputsFingerprint` for revert detection.
     setIsInputsChanged(true);
     setIsCalculated(false);
     hasCalculatedRef.current = false;
     setCalculationError(null);
     sessionStorage.removeItem(`${projectType}_isCalculatedPole`);
-    sessionStorage.removeItem(`${projectType}_calculatedInputsFingerprint`);
 
     // Opening, Baseplate, and Foundation each take one of their calculation
     // parameters from Pole's result — so once Pole's own inputs change
@@ -310,6 +354,28 @@ export function usePoleCalculation({
       return false;
     }
 
+    // Skip redundant calculation if input values are identical to the last calculated results
+    const currentFingerprint = computeInputsFingerprint();
+    const savedFingerprint = sessionStorage.getItem(
+      `${projectType}_calculatedInputsFingerprint`,
+    );
+    if (
+      savedFingerprint &&
+      currentFingerprint === savedFingerprint &&
+      results &&
+      results.length > 0 &&
+      displayResult &&
+      !calculationError
+    ) {
+      setIsCalculated(true);
+      setIsInputsChanged(false);
+      setShowResults(true);
+      hasCalculatedRef.current = true;
+      sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
+      notifyCalculationProgressChanged();
+      return true;
+    }
+
     resetAllErrors();
 
     const validation = await validatePoleForm({
@@ -444,20 +510,9 @@ export function usePoleCalculation({
       setCalculationKey((prev) => prev + 1);
       sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
       try {
-        const currentDeps = [
-          condition,
-          poleForm.poles,
-          directObjectForm.directObjects,
-          ohwForm.overheadWires,
-          armForm.arms,
-          poleStandardForm.poleTypeStandard,
-          poleStandardForm.taperPoleStandard,
-          poleStandardForm.straightPoleStandard,
-          poleConfigForm.poleConfig,
-        ];
         sessionStorage.setItem(
           `${projectType}_calculatedInputsFingerprint`,
-          JSON.stringify(currentDeps),
+          computeInputsFingerprint(),
         );
       } catch {}
       // Let Header re-read sessionStorage now — otherwise the Opening tab

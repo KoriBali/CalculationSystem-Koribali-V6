@@ -145,11 +145,34 @@ export function usePoleForm(projectType) {
     Utils.updatePole(id, updates, setPoles, poles);
 
     // Clear error untuk field yang baru diubah, berdasarkan pole id
+    // Jika field name diubah, bersihkan juga pesan error duplikat pada sibling pole
     setPoleErrors((prev) => {
-      if (!prev[id]) return prev;
-      const updatedPoleErrors = { ...prev[id] };
-      Object.keys(updates).forEach((key) => delete updatedPoleErrors[key]);
-      return { ...prev, [id]: updatedPoleErrors };
+      const next = { ...prev };
+      let changed = false;
+      if (next[id]) {
+        const updatedPoleErrors = { ...next[id] };
+        Object.keys(updates).forEach((key) => {
+          if (key in updatedPoleErrors) {
+            delete updatedPoleErrors[key];
+            changed = true;
+          }
+        });
+        next[id] = updatedPoleErrors;
+      }
+      if ("name" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
 

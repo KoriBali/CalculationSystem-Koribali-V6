@@ -1,27 +1,43 @@
 // =============================================================================
 // FILE: src/features/calculations/services/salesforceProjectService.js
 // DESKRIPSI:
-//   Service adapter ("cangkang") untuk integrasi Project Information dari
-//   Salesforce dan penyimpanan kombinasi Calculation Draft + Project Info ke DB.
+//   Service integrasi Project Information dari API Gateway (Salesforce Requests)
+//   dan penyimpanan draft kalkulasi Pole Project Tools ke project terpilih di DB.
 //
-// PANDUAN INTEGRASI BACKEND (NANTI SAAT ENDPOINT BE SIAP):
-//   1. Ubah `USE_MOCK_SALESFORCE` menjadi `false`.
-//   2. Sesuaikan URL di `SALESFORCE_ENDPOINTS` dengan endpoint resmi backend.
-//   3. Sesuaikan pemetaan key pada `normalizeSalesforceProject()` bila nama
-//      field dari response backend berbeda.
-//   4. Hapus `MOCK_SALESFORCE_PROJECTS` jika sudah tidak diperlukan.
+// ENDPOINT RESMI BACKEND:
+//   - Search Request :
+//       GET /api/requests?status=internal&status=prevention_check
+//           &designType=calculation&designType=drawing_calculation
+//           &search=<projectNo>-<historyNo>&limit=100
+//   - Save Pole Calculation :
+//       POST /api/project-tools/calculation/pole/save
 // =============================================================================
 
 import api from "../../../config/api";
+import {
+  getMasterDesignStandards,
+  getMasterMaterials,
+} from "./masterDataService";
+import { resolveStandardHeightId } from "./poleStandardService";
+import {
+  resolveDesignStandardId,
+  mapCalculationStepPoles,
+  mapCalculationDirectObjects,
+  mapCalculationOverheadWires,
+  mapCalculationArms,
+  calculateEvaluatedPositionsM,
+} from "../utils/requestPayloadMapper";
 
-// Toggle mock mode — ubah ke `false` ketika endpoint BE sudah siap
-export const USE_MOCK_SALESFORCE = true;
-
-// Placeholder endpoint backend — tinggal ganti path saat BE siap
+// Endpoint resmi API Gateway
 export const SALESFORCE_ENDPOINTS = {
-  FETCH_PROJECT: "/api/salesforce/projects",
-  SAVE_CALCULATION_PROJECT: "/api/project-tools/calculations/save",
+  SEARCH_REQUESTS: "/api/requests",
+  SAVE_CALCULATION_PROJECT: "/api/project-tools/calculation/pole/save",
 };
+
+// Filter statis default sesuai kontrak BE untuk pencarian request Salesforce
+const DEFAULT_SEARCH_STATUSES = ["internal", "prevention_check"];
+const DEFAULT_SEARCH_DESIGN_TYPES = ["calculation", "drawing_calculation"];
+const DEFAULT_SEARCH_LIMIT = 100;
 
 // Default Management Code: Region - Author - Responsible Department (A - S - G)
 export const DEFAULT_MANAGEMENT_FIELDS = {
@@ -31,76 +47,123 @@ export const DEFAULT_MANAGEMENT_FIELDS = {
 };
 
 // =============================================================================
-// TEMPORARY MOCK DATA (Hapus / nonaktifkan saat integrasi BE selesai)
-// =============================================================================
-const MOCK_SALESFORCE_PROJECTS = [
-  {
-    project_no: "B260027",
-    history_no: "001",
-    request_subject: "宮下児童遊園",
-    region: "A",
-    author: "S",
-    responsible_department: "G",
-    received_date: "2026-12-01",
-    person_in_charge: "花村　勇佑",
-    brand_type: "ys",
-  },
-  {
-    project_no: "B260028",
-    history_no: "002",
-    request_subject: "宮下児童遊園",
-    region: "A",
-    author: "S",
-    responsible_department: "G",
-    received_date: "2026-12-01",
-    person_in_charge: "花村　勇佑",
-    brand_type: "yp",
-  },
-];
-
-// =============================================================================
 // NORMALIZER & COVER MAPPER
 // =============================================================================
 
 /**
- * Normalisasi data mentah dari Salesforce / Backend API ke struktur form frontend.
- * Pastikan Region / Author / Responsible Department selalu fallback ke A - S - G.
+ * Pecah string kombinasi seperti "EPJ100001-01" menjadi { projectNo, historyNo }.
  */
-export function normalizeSalesforceProject(raw = {}) {
+function splitCombinedRequestNo(rawRequestNo = "") {
+  const clean = String(rawRequestNo || "").trim();
+  if (!clean) return { projectNo: "", historyNo: "" };
+  const lastDash = clean.lastIndexOf("-");
+  if (lastDash <= 0 || lastDash === clean.length - 1) {
+    return { projectNo: clean, historyNo: "" };
+  }
+  return {
+    projectNo: clean.slice(0, lastDash).trim(),
+    historyNo: clean.slice(lastDash + 1).trim(),
+  };
+}
+
+/**
+ * Normalisasi tanggal (ISO datetime atau YYYY-MM-DD) menjadi format YYYY-MM-DD.
+ */
+function normalizeDateValue(rawDate) {
+  const str = String(rawDate || "").trim();
+  if (!str) return "";
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  return isoMatch ? isoMatch[1] : str;
+}
+
+/**
+ * Normalisasi data mentah item dari GET /api/requests (Salesforce Gateway)
+ * ke struktur form frontend.
+ * Menyimpan `requestId` & `requestNo` agar bisa dikirim saat POST save.
+ */
+export function normalizeSalesforceProject(
+  raw = {},
+  { fallbackProjectNo = "", fallbackHistoryNo = "" } = {},
+) {
+  const rawRequestNo = String(
+    raw.requestNo ?? raw.request_no ?? "",
+  ).trim();
+  const split = splitCombinedRequestNo(rawRequestNo);
+
+  const projectNo =
+    String(
+      raw.pjNo ?? raw.pj_no ?? raw.projectNo ?? raw.project_no ?? "",
+    ).trim() ||
+    split.projectNo ||
+    String(fallbackProjectNo || "").trim();
+
+  const historyNo =
+    String(raw.historyNo ?? raw.history_no ?? "").trim() ||
+    split.historyNo ||
+    String(fallbackHistoryNo || "").trim();
+
   const brandRaw = String(
-    raw.brandType ?? raw.brand_type ?? raw.company ?? "ys",
-  ).toLowerCase();
+    raw.brandLine ??
+      raw.brand_line ??
+      raw.brandType ??
+      raw.brand_type ??
+      raw.company ??
+      "ys",
+  )
+    .trim()
+    .toLowerCase();
+
+  const shared = raw.sharedDetails ?? raw.shared_details ?? {};
 
   return {
-    projectNo: String(raw.projectNo ?? raw.project_no ?? "").trim(),
-    historyNo: String(raw.historyNo ?? raw.history_no ?? "").trim(),
+    requestId: String(raw.id ?? raw.requestId ?? raw.request_id ?? "").trim(),
+    requestNo:
+      rawRequestNo ||
+      (projectNo && historyNo ? `${projectNo}-${historyNo}` : projectNo),
+    projectNo,
+    historyNo,
     projectName: String(
-      raw.requestSubject ??
+      raw.subject ??
+        raw.requestSubject ??
         raw.request_subject ??
         raw.projectName ??
         raw.project_name ??
         "",
     ).trim(),
-    region: String(raw.region ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.region,
-    author: String(raw.author ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.author,
+    region:
+      String(raw.region ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.region,
+    author:
+      String(raw.author ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.author,
     responsibleDepartment:
       String(
         raw.responsibleDepartment ?? raw.responsible_department ?? "",
       ).trim() || DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment,
-
-    receivedDate: String(
-      raw.receivedDate ??
-        raw.received_date ??
-        raw.requestDate ??
+    receivedDate: normalizeDateValue(
+      raw.requestDate ??
         raw.request_date ??
+        raw.receivedDate ??
+        raw.received_date ??
+        raw.createdAt ??
+        raw.created_at ??
+        "",
+    ),
+    personInCharge: String(
+      raw.requesterPicName ??
+        raw.requester_pic_name ??
+        shared.requesterPicName ??
+        shared.picName ??
+        raw.picName ??
+        raw.pic_name ??
+        raw.personInCharge ??
+        raw.person_in_charge ??
         "",
     ).trim(),
-
-    personInCharge: String(
-      raw.personInCharge ?? raw.person_in_charge ?? "",
-    ).trim(),
-
     brandType: brandRaw === "yp" ? "yp" : "ys",
+    companyName: String(
+      raw.companyName ?? raw.company_name ?? "",
+    ).trim(),
+    status: String(raw.status ?? "").trim(),
+    designType: String(raw.designType ?? raw.design_type ?? "").trim(),
   };
 }
 
@@ -178,7 +241,7 @@ function getTodayLocalIsoDate() {
 
 /**
  * Bangun object Cover Report secara otomatis dari Project Information + status OK/NG.
- * - No. Report  : `${projectNo}-${historyNo}` (contoh: B260027-001)
+ * - No. Report  : `${projectNo}-${historyNo}` (contoh: EPJ100001-01)
  * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (default: A - S - G)
  * - Title 1     : `projectName`
  * - Title 2     : NG -> "【強度 N.G】", OK -> "強度検討"
@@ -196,7 +259,7 @@ export function buildReportCoverFromProjectInfo(
   const combinedReportNumber =
     projectNo && historyNo
       ? `${projectNo}-${historyNo}`
-      : projectNo || historyNo || "";
+      : projectInfo.requestNo || projectNo || historyNo || "";
 
   const region =
     String(projectInfo.region || "").trim() || DEFAULT_MANAGEMENT_FIELDS.region;
@@ -232,11 +295,17 @@ export function buildReportCoverFromProjectInfo(
 }
 
 // =============================================================================
-// API METHODS (SHELL — SIAP GANTI ENDPOINT BE)
+// API METHODS (REAL BACKEND GATEWAY)
 // =============================================================================
 
 /**
- * Tarik data Project Information dari Salesforce berdasarkan Project No & History No.
+ * Cari data Project Request dari Salesforce Gateway berdasarkan kombinasi
+ * `projectNo-historyNo` (contoh: "EPJ100001-01").
+ *
+ * Endpoint:
+ *   GET /api/requests?status=internal&status=prevention_check
+ *       &designType=calculation&designType=drawing_calculation
+ *       &search=<projectNo>-<historyNo>&limit=100
  */
 export async function fetchSalesforceProject({ projectNo, historyNo }) {
   const cleanProjectNo = String(projectNo || "").trim();
@@ -245,57 +314,96 @@ export async function fetchSalesforceProject({ projectNo, historyNo }) {
   if (!cleanProjectNo || !cleanHistoryNo) {
     return {
       found: false,
-      message: "Please enter both Project No and History No.",
+      message: "Please enter both Project No. and History No.",
     };
   }
 
-  if (USE_MOCK_SALESFORCE) {
-    // Simulasi latency jaringan agar loading state bisa diuji
-    await new Promise((resolve) => setTimeout(resolve, 450));
+  const searchQuery = `${cleanProjectNo}-${cleanHistoryNo}`;
 
-    const match = MOCK_SALESFORCE_PROJECTS.find(
-      (item) =>
-        item.project_no.toLowerCase() === cleanProjectNo.toLowerCase() &&
-        item.history_no.toLowerCase() === cleanHistoryNo.toLowerCase(),
+  const query = new URLSearchParams();
+  for (const st of DEFAULT_SEARCH_STATUSES) {
+    query.append("status", st);
+  }
+  for (const dt of DEFAULT_SEARCH_DESIGN_TYPES) {
+    query.append("designType", dt);
+  }
+  query.append("search", searchQuery);
+  query.append("limit", String(DEFAULT_SEARCH_LIMIT));
+
+  try {
+    const response = await api.get(
+      `${SALESFORCE_ENDPOINTS.SEARCH_REQUESTS}?${query.toString()}`,
     );
 
-    if (!match) {
+    const payload = response?.data?.data ?? response?.data;
+    const items = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.items)
+        ? payload.items
+        : Array.isArray(payload?.results)
+          ? payload.results
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : [];
+
+    if (!items.length) {
       return {
         found: false,
-        message: `Project data not found for Project No "${cleanProjectNo}" and History No "${cleanHistoryNo}".`,
+        message: `Project request not found for "${searchQuery}".`,
       };
     }
 
-    return {
-      found: true,
-      data: normalizeSalesforceProject(match),
-    };
-  }
+    const lowerSearch = searchQuery.toLowerCase();
+    const lowerPj = cleanProjectNo.toLowerCase();
+    const lowerHist = cleanHistoryNo.toLowerCase();
 
-  // ── REAL BACKEND CALL (Aktif otomatis saat USE_MOCK_SALESFORCE = false) ──
-  try {
-    const response = await api.get(SALESFORCE_ENDPOINTS.FETCH_PROJECT, {
-      params: {
-        project_no: cleanProjectNo,
-        history_no: cleanHistoryNo,
-      },
-    });
-    const raw = response?.data?.data ?? response?.data;
-    if (!raw || (typeof raw === "object" && Object.keys(raw).length === 0)) {
-      return {
-        found: false,
-        message: `Project data not found for Project No "${cleanProjectNo}" and History No "${cleanHistoryNo}".`,
-      };
-    }
+    // Prioritaskan kecocokan eksak pada requestNo atau pasangan pjNo + historyNo
+    const exactMatch =
+      items.find((item) => {
+        const reqNo = String(
+          item?.requestNo ?? item?.request_no ?? "",
+        )
+          .trim()
+          .toLowerCase();
+        if (reqNo && reqNo === lowerSearch) return true;
+
+        const pj = String(
+          item?.pjNo ?? item?.pj_no ?? item?.projectNo ?? item?.project_no ?? "",
+        )
+          .trim()
+          .toLowerCase();
+        const hist = String(item?.historyNo ?? item?.history_no ?? "")
+          .trim()
+          .toLowerCase();
+        return pj === lowerPj && hist === lowerHist;
+      }) ||
+      items.find((item) => {
+        const reqNo = String(
+          item?.requestNo ?? item?.request_no ?? "",
+        )
+          .trim()
+          .toLowerCase();
+        const pj = String(
+          item?.pjNo ?? item?.pj_no ?? item?.projectNo ?? item?.project_no ?? "",
+        )
+          .trim()
+          .toLowerCase();
+        return reqNo.includes(lowerSearch) || pj === lowerPj;
+      }) ||
+      items[0];
+
     return {
       found: true,
-      data: normalizeSalesforceProject(raw),
+      data: normalizeSalesforceProject(exactMatch, {
+        fallbackProjectNo: cleanProjectNo,
+        fallbackHistoryNo: cleanHistoryNo,
+      }),
     };
   } catch (error) {
     if (error?.response?.status === 404) {
       return {
         found: false,
-        message: `Project data not found for Project No "${cleanProjectNo}" and History No "${cleanHistoryNo}".`,
+        message: `Project request not found for "${searchQuery}".`,
       };
     }
     throw error;
@@ -303,49 +411,190 @@ export async function fetchSalesforceProject({ projectNo, historyNo }) {
 }
 
 /**
- * Simpan kombinasi Project Information (Salesforce) + Draft Kalkulasi ke Database.
+ * Bangun payload resmi `PoleToolSave` dan simpan draft kalkulasi ke project
+ * terpilih melalui POST /api/project-tools/calculation/pole/save.
  */
 export async function saveProjectCalculationToDb({
   projectInfo,
-  cover,
-  calculationPayload,
+  condition,
+  poleConfig,
+  poles,
+  directObjects,
+  overheadWires,
+  arms,
+  taperPoleStandard,
+  straightPoleStandard,
 }) {
-  const payload = {
-    project_information: {
-      project_no: projectInfo.projectNo,
-      history_no: projectInfo.historyNo,
-      request_subject: projectInfo.projectName,
-      region: projectInfo.region || DEFAULT_MANAGEMENT_FIELDS.region,
-      author: projectInfo.author || DEFAULT_MANAGEMENT_FIELDS.author,
-      responsible_department:
-        projectInfo.responsibleDepartment ||
-        DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment,
-      received_date: projectInfo.receivedDate,
-      person_in_charge: projectInfo.personInCharge,
-      company: projectInfo.brandType,
-    },
-    cover,
-    calculation: calculationPayload,
-  };
-
-  if (USE_MOCK_SALESFORCE) {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    return {
-      saved: true,
-      savedAt: new Date().toISOString(),
-      mock: true,
-      payload,
-    };
+  const requestId = String(projectInfo?.requestId || "").trim();
+  if (!requestId) {
+    throw new Error(
+      "Missing Request ID from Salesforce. Please reload Salesforce Data first.",
+    );
   }
 
-  // ── REAL BACKEND CALL (Aktif otomatis saat USE_MOCK_SALESFORCE = false) ──
+  if (!Array.isArray(poles) || poles.length === 0) {
+    throw new Error("Pole specifications are required before saving.");
+  }
+
+  const isStandard = condition?.poleType === "standard";
+  const lowestHeight =
+    poleConfig?.lowestHeight !== undefined && poleConfig?.lowestHeight !== ""
+      ? poleConfig.lowestHeight
+      : "0";
+
+  const isEmbedment =
+    isStandard &&
+    (taperPoleStandard?.groundPosition === "embedment" ||
+      taperPoleStandard?.installationPole === "embedment" ||
+      condition?.groundPosition === "embedment" ||
+      condition?.installationPole === "embedment");
+
+  const isUnderGL =
+    isStandard &&
+    !isEmbedment &&
+    (taperPoleStandard?.groundPosition === "underGL" ||
+      taperPoleStandard?.groundPosition === "under_gl" ||
+      condition?.groundPosition === "under_gl");
+
+  const poleStandardType = isStandard
+    ? taperPoleStandard?.poleType ||
+      condition?.taperPoleType ||
+      straightPoleStandard?.poleType ||
+      ""
+    : "";
+
+  let poleStandardHeightId = isStandard
+    ? taperPoleStandard?.poleStandardHeightId ||
+      straightPoleStandard?.poleStandardHeightId ||
+      null
+    : null;
+
+  if (isStandard && poleStandardType) {
+    const nominalH =
+      taperPoleStandard?.height ||
+      condition?.height ||
+      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) / 1000 : null);
+
+    const dynamicallyResolvedId = await resolveStandardHeightId({
+      poleType: poleStandardType,
+      nominalHeight: nominalH,
+      isUnderGL,
+    });
+    if (dynamicallyResolvedId) {
+      poleStandardHeightId = dynamicallyResolvedId;
+    }
+  }
+
+  const groundPosition = isEmbedment
+    ? "embedment"
+    : isUnderGL
+      ? "under_gl"
+      : "on_gl";
+
+  const evaluatedPositionsM = calculateEvaluatedPositionsM({
+    isStandard,
+    poleStandardType,
+    poles,
+    lowestHeight,
+    groundPosition,
+    isEmbedment,
+  });
+
+  const std = String(
+    condition?.designStandard || condition?.standard || "",
+  ).toLowerCase();
+  const isOldJil =
+    (std.includes("jil") ||
+      std.includes("lighting") ||
+      std === "old_lighting_pole" ||
+      std === "old_jil" ||
+      std === "jil") &&
+    !std.includes("new");
+
+  // Resolve designStandardId & master materials dari API
+  let designStandardId = condition?.designStandardId;
+  if (!designStandardId) {
+    const standardsList = await getMasterDesignStandards();
+    designStandardId = resolveDesignStandardId(
+      condition?.designStandard || condition?.standard,
+      standardsList,
+    );
+  }
+  if (!designStandardId) {
+    throw new Error(
+      "Design standard could not be resolved. Please re-select the design standard.",
+    );
+  }
+
+  const materialsList = await getMasterMaterials();
+  const calcStepPoles = mapCalculationStepPoles(poles, materialsList);
+  const calcDirectObjects = mapCalculationDirectObjects(
+    directObjects || [],
+    isOldJil,
+  );
+  const calcOverheadWires = mapCalculationOverheadWires(overheadWires || []);
+  const calcArms = mapCalculationArms(arms || [], materialsList, isOldJil);
+
+  const embedmentLengthMm =
+    isEmbedment &&
+    (taperPoleStandard?.embedmentLength || poleConfig?.embedmentLength)
+      ? Number(
+          taperPoleStandard?.embedmentLength || poleConfig?.embedmentLength,
+        )
+      : null;
+
+  const caseTitle =
+    String(projectInfo?.projectName || "").trim() ||
+    String(projectInfo?.requestNo || "").trim() ||
+    null;
+
+  // Sesuai skema OpenAPI `PoleToolSave`
+  const payload = {
+    requestId,
+    conditions: {
+      designStandardId,
+      windSpeed: Number(
+        condition?.designWindSpeed ?? condition?.windSpeed ?? 60,
+      ),
+      airDensity: Number(
+        condition?.designAirDensity ?? condition?.airDensity ?? 1.23,
+      ),
+      horizontalAcceleration: condition?.horizontalAcceleration
+        ? Number(condition.horizontalAcceleration)
+        : null,
+      responseRatio: condition?.responseRatio
+        ? Number(condition.responseRatio)
+        : null,
+    },
+    input: {
+      ...(isStandard && poleStandardHeightId
+        ? { poleStandardHeightId }
+        : {}),
+      stepPoles: calcStepPoles,
+      evaluatedPositionsM,
+      directObjects: calcDirectObjects,
+      overheadWires: calcOverheadWires,
+      arms: calcArms,
+      groundPosition,
+      ...(isStandard && embedmentLengthMm !== null
+        ? { embedmentLengthMm }
+        : {}),
+    },
+    case: {
+      title: caseTitle,
+      caseLabel: null,
+    },
+  };
+
   const response = await api.post(
     SALESFORCE_ENDPOINTS.SAVE_CALCULATION_PROJECT,
     payload,
   );
+
   return {
     saved: true,
     savedAt: new Date().toISOString(),
-    data: response?.data,
+    data: response?.data?.data ?? response?.data,
+    payload,
   };
 }

@@ -77,10 +77,32 @@ export function useOverheadWireForm(projectType) {
     Utils.updateOhw(idOhw, updates, setOverheadWires, overheadWires);
 
     setOhwErrors((prev) => {
-      if (!prev[idOhw]) return prev;
-      const updatedOhwErrors = { ...prev[idOhw] };
-      Object.keys(updates).forEach((key) => delete updatedOhwErrors[key]);
-      return { ...prev, [idOhw]: updatedOhwErrors };
+      const next = { ...prev };
+      let changed = false;
+      if (next[idOhw]) {
+        const updatedOhwErrors = { ...next[idOhw] };
+        Object.keys(updates).forEach((key) => {
+          if (key in updatedOhwErrors) {
+            delete updatedOhwErrors[key];
+            changed = true;
+          }
+        });
+        next[idOhw] = updatedOhwErrors;
+      }
+      if ("name" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
 

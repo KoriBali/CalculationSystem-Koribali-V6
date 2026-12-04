@@ -13,6 +13,36 @@ import { StandardDirectObjectSchema } from "../../schemas/pole/standard/Standard
 import STANDARD_POLE_DATA from "../../data/specStandardPole.json";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+const findDuplicateNameIndices = (items = []) => {
+  const indicesByName = new Map();
+  items.forEach((item, idx) => {
+    const normalized = String(item?.name ?? "")
+      .trim()
+      .toLowerCase();
+    if (!normalized) return;
+    const list = indicesByName.get(normalized) || [];
+    list.push(idx);
+    indicesByName.set(normalized, list);
+  });
+
+  const duplicateIndices = new Set();
+  indicesByName.forEach((indices) => {
+    if (indices.length > 1) {
+      indices.forEach((idx) => duplicateIndices.add(idx));
+    }
+  });
+  return duplicateIndices;
+};
+
+const setFieldError = (errorMap, keys, field, message) => {
+  keys.filter(Boolean).forEach((key) => {
+    const existing = errorMap[key] || {};
+    if (!existing[field]) {
+      errorMap[key] = { ...existing, [field]: message };
+    }
+  });
+};
+
 const resolveData = ({
   condition,
   poleTypeStandard,
@@ -345,10 +375,11 @@ export async function validatePoleForm({
   // ── 5a. PoleFormSchema — validasi semua poles, kumpulkan semua error ──
   const allFormErrors = {};
   let hasFormError = false;
+  let hasPoleYupError = false;
+  let hasPoleDupName = false;
 
   await Promise.all(
     (resolved.poles || []).map(async (pole, index) => {
-      const poleKey = pole.id || String(index + 1);
       const poleToValidate = {
         ...pole,
         type: pole.type || pole.poleType || "Straight",
@@ -357,6 +388,7 @@ export async function validatePoleForm({
       const { isValid, errors } = await validateWithYup(PoleFormSchema, poleToValidate);
       if (!isValid) {
         hasFormError = true;
+        hasPoleYupError = true;
         // key berdasarkan id pole dan index, value adalah errors per field
         const poleKey = pole.id || String(index + 1);
         allFormErrors[poleKey] = errors;
@@ -366,11 +398,28 @@ export async function validatePoleForm({
     }),
   );
 
+  // Validasi nama Pole harus unik
+  const dupPoleIndices = findDuplicateNameIndices(resolved.poles || []);
+  dupPoleIndices.forEach((index) => {
+    hasFormError = true;
+    hasPoleDupName = true;
+    const pole = resolved.poles[index];
+    setFieldError(
+      allFormErrors,
+      [pole?.id || String(index + 1), pole?.id, String(index + 1)],
+      "name",
+      "Pole name must be unique",
+    );
+  });
+
   if (hasFormError) {
     return {
       isValid: false,
       polesErrors: allFormErrors,
-      message: "Please correct the errors in Pole Specification fields.",
+      message:
+        hasPoleDupName && !hasPoleYupError
+          ? "Pole names must be unique."
+          : "Please correct the errors in Pole Specification fields.",
     };
   }
 
@@ -430,6 +479,8 @@ export async function validatePoleForm({
   if (objectsToValidate && objectsToValidate.length > 0) {
     const allDoErrors = {};
     let hasDoError = false;
+    let hasDoYupError = false;
+    let hasDoDupName = false;
     const schemaToUse = isCustom
       ? DirectObjectSchema
       : StandardDirectObjectSchema;
@@ -442,6 +493,7 @@ export async function validatePoleForm({
         );
         if (!isValid) {
           hasDoError = true;
+          hasDoYupError = true;
           const doKey = directObject.idDo || directObject.id || String(index + 1);
           allDoErrors[doKey] = errors;
           if (directObject.idDo) allDoErrors[directObject.idDo] = errors;
@@ -450,11 +502,33 @@ export async function validatePoleForm({
       }),
     );
 
+    // Validasi nama Direct Object harus unik
+    const dupDoIndices = findDuplicateNameIndices(objectsToValidate);
+    dupDoIndices.forEach((index) => {
+      hasDoError = true;
+      hasDoDupName = true;
+      const directObject = objectsToValidate[index];
+      setFieldError(
+        allDoErrors,
+        [
+          directObject?.idDo || directObject?.id || String(index + 1),
+          directObject?.idDo,
+          directObject?.id,
+          String(index + 1),
+        ],
+        "name",
+        "Object name must be unique",
+      );
+    });
+
     if (hasDoError) {
       return {
         isValid: false,
         doErrors: allDoErrors,
-        message: "Please correct the errors in Object fields.",
+        message:
+          hasDoDupName && !hasDoYupError
+            ? "Direct Object names must be unique."
+            : "Please correct the errors in Object fields.",
       };
     }
   }
@@ -468,6 +542,8 @@ export async function validatePoleForm({
   if (wiresToValidate && wiresToValidate.length > 0) {
     const allOhwErrors = {};
     let hasOhwError = false;
+    let hasOhwYupError = false;
+    let hasOhwDupName = false;
 
     await Promise.all(
       wiresToValidate.map(async (ohw, index) => {
@@ -477,6 +553,7 @@ export async function validatePoleForm({
         );
         if (!isValid) {
           hasOhwError = true;
+          hasOhwYupError = true;
           const ohwKey = ohw.idOhw || ohw.id || String(index + 1);
           allOhwErrors[ohwKey] = errors;
           if (ohw.idOhw) allOhwErrors[ohw.idOhw] = errors;
@@ -485,11 +562,33 @@ export async function validatePoleForm({
       }),
     );
 
+    // Validasi nama Overhead Wire harus unik
+    const dupOhwIndices = findDuplicateNameIndices(wiresToValidate);
+    dupOhwIndices.forEach((index) => {
+      hasOhwError = true;
+      hasOhwDupName = true;
+      const ohw = wiresToValidate[index];
+      setFieldError(
+        allOhwErrors,
+        [
+          ohw?.idOhw || ohw?.id || String(index + 1),
+          ohw?.idOhw,
+          ohw?.id,
+          String(index + 1),
+        ],
+        "name",
+        "OHW name must be unique",
+      );
+    });
+
     if (hasOhwError) {
       return {
         isValid: false,
         ohwErrors: allOhwErrors,
-        message: "Please correct the errors in Overhead Wire fields.",
+        message:
+          hasOhwDupName && !hasOhwYupError
+            ? "Overhead Wire names must be unique."
+            : "Please correct the errors in Overhead Wire fields.",
       };
     }
   }
@@ -502,6 +601,10 @@ export async function validatePoleForm({
     const allArmsErrors = {};
     const allAoErrors = {};
     let hasArmError = false;
+    let hasArmYupError = false;
+    let hasAoYupError = false;
+    let hasArmDupName = false;
+    let hasAoDupName = false;
 
     await Promise.all(
       armsToValidate.map(async (arm, armIdx) => {
@@ -514,6 +617,7 @@ export async function validatePoleForm({
         const { isValid, errors } = await validateWithYup(ArmSchema, normalizedArm);
         if (!isValid) {
           hasArmError = true;
+          hasArmYupError = true;
           const armKey = arm.idArm || arm.id || String(armIdx + 1);
           allArmsErrors[armKey] = errors;
           if (arm.idArm) allArmsErrors[arm.idArm] = errors;
@@ -527,27 +631,72 @@ export async function validatePoleForm({
               await validateWithYup(ArmObjectSchema, ao);
             if (!aoValid) {
               hasArmError = true;
-              const aoKey = ao.idAo || ao.id || String(aoIdx + 1);
-              allAoErrors[aoKey] = aoErrors;
-              if (ao.idAo) allAoErrors[ao.idAo] = aoErrors;
-              allAoErrors[String(aoIdx + 1)] = aoErrors;
-              allAoErrors[`${arm.idArm || armIdx + 1}_${ao.idAo || aoIdx + 1}`] = aoErrors;
+              hasAoYupError = true;
+              const aoCompoundKey = `${arm.idArm || armIdx + 1}_${ao.idAo || aoIdx + 1}`;
+              allAoErrors[aoCompoundKey] = aoErrors;
+              if (armsToValidate.length === 1) {
+                const aoKey = ao.idAo || ao.id || String(aoIdx + 1);
+                allAoErrors[aoKey] = aoErrors;
+                if (ao.idAo) allAoErrors[ao.idAo] = aoErrors;
+                allAoErrors[String(aoIdx + 1)] = aoErrors;
+              }
             }
           }),
         );
       }),
     );
 
+    // Validasi nama Arm harus unik
+    const dupArmIndices = findDuplicateNameIndices(armsToValidate);
+    dupArmIndices.forEach((armIdx) => {
+      hasArmError = true;
+      hasArmDupName = true;
+      const arm = armsToValidate[armIdx];
+      setFieldError(
+        allArmsErrors,
+        [
+          arm?.idArm || arm?.id || String(armIdx + 1),
+          arm?.idArm,
+          arm?.id,
+          String(armIdx + 1),
+        ],
+        "name",
+        "Arm name must be unique",
+      );
+    });
+
+    // Validasi nama Arm Object harus unik di dalam masing-masing Arm
+    armsToValidate.forEach((arm, armIdx) => {
+      const dupAoIndices = findDuplicateNameIndices(arm.armObjects || []);
+      dupAoIndices.forEach((aoIdx) => {
+        hasArmError = true;
+        hasAoDupName = true;
+        const ao = arm.armObjects[aoIdx];
+        const aoCompoundKey = `${arm.idArm || armIdx + 1}_${ao?.idAo || aoIdx + 1}`;
+        const keys =
+          armsToValidate.length === 1
+            ? [aoCompoundKey, ao?.idAo, ao?.id, String(aoIdx + 1)]
+            : [aoCompoundKey];
+        setFieldError(allAoErrors, keys, "name", "Arm object name must be unique");
+      });
+    });
+
     if (hasArmError) {
       const hasArmFieldError = Object.keys(allArmsErrors).length > 0;
       const hasAoFieldError = Object.keys(allAoErrors).length > 0;
 
-      const message =
-        hasArmFieldError && hasAoFieldError
-          ? "Please correct the errors in Arm and Arm Object fields."
-          : hasArmFieldError
-            ? "Please correct the errors in Arm Specification fields."
-            : "Please correct the errors in Arm Object fields.";
+      let message;
+      if (hasArmDupName && !hasArmYupError && !hasAoFieldError) {
+        message = "Arm names must be unique.";
+      } else if (hasAoDupName && !hasAoYupError && !hasArmFieldError) {
+        message = "Arm Object names within the same arm must be unique.";
+      } else if (hasArmFieldError && hasAoFieldError) {
+        message = "Please correct the errors in Arm and Arm Object fields.";
+      } else if (hasArmFieldError) {
+        message = "Please correct the errors in Arm Specification fields.";
+      } else {
+        message = "Please correct the errors in Arm Object fields.";
+      }
 
       return {
         isValid: false,

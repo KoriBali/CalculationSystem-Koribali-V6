@@ -28,8 +28,10 @@
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
 import { Helmet } from "react-helmet";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft,
   ChevronDown,
@@ -50,6 +52,7 @@ import {
   Calculator,
   Database,
   Link2,
+  Lock,
 } from "lucide-react";
 
 // Hooks Form & Kalkulasi
@@ -65,15 +68,16 @@ import { useReport } from "../../report/hooks/useReport";
 
 // Komponen Ilustrasi, Tabel, & Modal
 import { ProjectToolsFlowHeader } from "../components/layout/ProjectToolsFlowHeader";
+import { FormSelect } from "../../../shared/components/FormSelect";
 import { ResultsTableView } from "../components/tables/pole-result/ResultTableView";
 import { ToastModal } from "../components/modals/ToastModal";
 import { ConfirmDeleteModal } from "../components/modals/ConfirmDeleteModal";
+import { ConfirmReduceModal } from "../components/modals/ConfirmReduceModal";
 import { SchematicPreviewCard } from "../components/schematic/SchematicPreviewCard";
 import { ProjectInformationCard } from "../components/forms/project-info/ProjectInformationCard";
 import { SchematicEditorModal } from "../components/schematic/SchematicEditorModal";
 import {
   fetchSalesforceProject,
-  saveProjectCalculationToDb,
   isStructuralCalculationNG,
   buildReportCoverFromProjectInfo,
 } from "../services/salesforceProjectService";
@@ -102,14 +106,123 @@ const MATERIAL_OPTIONS = [
   { value: "SUS304", label: "SUS304" },
 ];
 
+const POLE_TYPE_OPTIONS = [
+  { value: "Straight", label: "Straight" },
+  { value: "Taper", label: "Taper" },
+];
+
 const OBJECT_TYPE_OPTIONS = [
   { value: "omni", label: "Omni" },
   { value: "directional", label: "Directional" },
 ];
 
+// Smooth CSS-grid accordion body — keeps DOM mounted for validation scroll targets
+// while gliding height, opacity, and subtle vertical settle with a soft ease-out curve.
+// When `locked` is true (after Save to Project), wraps content in a disabled fieldset
+// so users can still expand/collapse sections to review data without modifying inputs.
+function AccordionBody({ isOpen, locked = false, children }) {
+  return (
+    <div
+      aria-hidden={!isOpen}
+      inert={!isOpen}
+      className={`grid transition-[grid-template-rows,opacity] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      <div className="overflow-hidden min-h-0">
+        <div
+          className={`transition-transform duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isOpen ? "translate-y-0" : "-translate-y-1.5"
+          }`}
+        >
+          <fieldset
+            disabled={locked}
+            className={
+              locked
+                ? "min-w-0 opacity-80 pointer-events-none select-none"
+                : "min-w-0"
+            }
+          >
+            {children}
+          </fieldset>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Reusable counter badge + quick-set input + OK button matching Koribali visual style
+function QuickCountControl({
+  count,
+  max,
+  min = 0,
+  label,
+  value,
+  onChange,
+  onConfirm,
+  placeholder,
+  inputWidthClass = "w-44",
+  showInput = true,
+}) {
+  const handleConfirm = () => {
+    if (String(value ?? "").trim() === "") return;
+    onConfirm();
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span
+        className={`py-1.5 px-3 rounded text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap select-none pointer-events-none ${
+          count > 0 ? "bg-sky-50/90" : "bg-slate-100/90"
+        }`}
+      >
+        <span
+          className={`font-semibold tabular-nums ${
+            count > 0 ? "text-[#0d3b66]" : "text-slate-500"
+          }`}
+        >
+          {count}
+        </span>
+        <span className="text-slate-400 font-normal">/</span>
+        <span className="font-normal text-slate-500">
+          {max} {label}
+        </span>
+      </span>
+
+      {showInput && (
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleConfirm();
+              }
+            }}
+            placeholder={placeholder}
+            className={`${inputWidthClass} h-9 px-3.5 text-sm border border-slate-300 rounded outline-none transition-all text-slate-900 placeholder:text-slate-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] bg-white`}
+          />
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="h-9 px-4 rounded text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+          >
+            OK
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function StructuralPage() {
   const { type } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const projectType =
     type || sessionStorage.getItem("projectType") || "lighting-project";
 
@@ -382,16 +495,44 @@ export default function StructuralPage() {
   const [isSchematicCalculating, setIsSchematicCalculating] = useState(false);
 
   useEffect(() => {
-    if (!isSchematicGenerating && isSchematicCalculating && !calculation.loading) {
+    if (
+      !isSchematicGenerating &&
+      isSchematicCalculating &&
+      !calculation.loading
+    ) {
       setIsSchematicCalculating(false);
     }
   }, [isSchematicGenerating, isSchematicCalculating, calculation.loading]);
 
   const isSchematicPreviewLoading = Boolean(
-    isSchematicGenerating || isSchematicCalculating || calculation.loading
+    isSchematicGenerating || isSchematicCalculating || calculation.loading,
   );
 
+  const [showCalcRequiredModal, setShowCalcRequiredModal] = useState(false);
+
+  // Close the calculation-required modal on Escape
+  useEffect(() => {
+    if (!showCalcRequiredModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setShowCalcRequiredModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCalcRequiredModal]);
+
   const handleCalculateClick = async () => {
+    if (isSavedToDb) return;
+    const alreadyUpToDate = Boolean(
+      calculation.isCalculated &&
+      !calculation.isInputsChanged &&
+      !calculation.calculationError &&
+      calculation.results?.length > 0 &&
+      calculation.displayResult,
+    );
+    if (alreadyUpToDate || calculation.loading) {
+      return;
+    }
+
     try {
       setIsSchematicCalculating(true);
       const isSuccess = await calculation.calculate();
@@ -493,9 +634,9 @@ export default function StructuralPage() {
             ao.horizontalLoadDistanceM != null
               ? Math.round(Number(ao.horizontalLoadDistanceM) * 1000)
               : (ao.hDistance ??
-                (arm.exposedLengthM != null
-                  ? Math.round(Number(arm.exposedLengthM) * 1000)
-                  : "180")),
+                  (arm.exposedLengthM != null
+                    ? Math.round(Number(arm.exposedLengthM) * 1000)
+                    : "180")),
           ),
           nnC: String(ao.baseWindCoefficient ?? ao.nnC ?? "1"),
           quantity: String(ao.quantity ?? "1"),
@@ -558,7 +699,9 @@ export default function StructuralPage() {
 
   // ─── 4. SALESFORCE PROJECT INFORMATION & REPORT GENERATION ─────────────────
   const report = useReport(projectType);
+  const salesforceActionRef = useRef(null);
   const projectInfoRef = useRef(null);
+  const [highlightSalesforceBtn, setHighlightSalesforceBtn] = useState(false);
 
   const [projectInfo, setProjectInfo] = useState(() => {
     try {
@@ -591,14 +734,10 @@ export default function StructuralPage() {
   });
   const [isFetchingProject, setIsFetchingProject] = useState(false);
   const [projectFetchError, setProjectFetchError] = useState("");
-  const [isSavingProject, setIsSavingProject] = useState(false);
 
   const isCalculationNG = useMemo(
     () =>
-      isStructuralCalculationNG(
-        calculation.results,
-        calculation.displayResult,
-      ),
+      isStructuralCalculationNG(calculation.results, calculation.displayResult),
     [calculation.results, calculation.displayResult],
   );
 
@@ -620,13 +759,6 @@ export default function StructuralPage() {
     } catch {}
   }, [projectType, projectInfo, isSavedToDb]);
 
-  // Jika input kalkulasi berubah setelah disimpan, tandai perlu save ulang
-  useEffect(() => {
-    if (calculation.isInputsChanged && isSavedToDb) {
-      setIsSavedToDb(false);
-    }
-  }, [calculation.isInputsChanged, isSavedToDb]);
-
   const handleOpenProjectInfo = () => {
     setShowProjectInfoCard(true);
     setTimeout(() => {
@@ -637,7 +769,38 @@ export default function StructuralPage() {
     }, 60);
   };
 
+  // Saat user diarahkan dari Report page (karena belum Get Salesforce Data),
+  // otomatis buka kartu Salesforce Data dan scroll tepat ke tombol Get Salesforce Data.
+  const salesforceFocusTimersRef = useRef([]);
+  useEffect(() => {
+    return () => {
+      salesforceFocusTimersRef.current.forEach((id) => clearTimeout(id));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!location.state?.focusSalesforce) return;
+    setShowProjectInfoCard(true);
+    setHighlightSalesforceBtn(true);
+    navigate(location.pathname, { replace: true, state: null });
+
+    const scrollTimer = setTimeout(() => {
+      const target = salesforceActionRef.current || projectInfoRef.current;
+      target?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 150);
+
+    const highlightTimer = setTimeout(() => {
+      setHighlightSalesforceBtn(false);
+    }, 2400);
+
+    salesforceFocusTimersRef.current.push(scrollTimer, highlightTimer);
+  }, [location.state?.focusSalesforce, location.pathname, navigate]);
+
   const handleFetchProject = async ({ projectNo, historyNo }) => {
+    if (isSavedToDb) return false;
     setIsFetchingProject(true);
     setProjectFetchError("");
     try {
@@ -656,12 +819,16 @@ export default function StructuralPage() {
       setProjectFetchError("");
       return true;
     } catch (err) {
-      setProjectFetchError(
-        err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "Failed to fetch project data from Salesforce.",
-      );
+      const detail = err?.response?.data?.detail;
+      const errMsg =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((d) => d?.msg || "Invalid request").join(", ")
+            : err?.response?.data?.message ||
+              err?.message ||
+              "Failed to fetch project data from Salesforce.";
+      setProjectFetchError(errMsg);
       return false;
     } finally {
       setIsFetchingProject(false);
@@ -669,13 +836,12 @@ export default function StructuralPage() {
   };
 
   const handleChangeProjectField = (field, value) => {
+    if (isSavedToDb) return;
     setProjectInfo((prev) => (prev ? { ...prev, [field]: value } : prev));
-    if (isSavedToDb) {
-      setIsSavedToDb(false);
-    }
   };
 
   const handleClearProject = () => {
+    if (isSavedToDb) return;
     setProjectInfo(null);
     setIsSavedToDb(false);
     setProjectFetchError("");
@@ -685,60 +851,12 @@ export default function StructuralPage() {
     } catch {}
   };
 
-  const handleSaveProject = async () => {
-    if (!projectInfo || isSavingProject) return;
-    setIsSavingProject(true);
-    try {
-      const coverPayload = buildReportCoverFromProjectInfo(projectInfo, {
-        isNG: isCalculationNG,
-        isSavedToDb: true,
-      });
-      await saveProjectCalculationToDb({
-        projectInfo,
-        cover: coverPayload,
-        calculationPayload: {
-          condition,
-          poleConfig: poleConfigForm.poleConfig,
-          poles: poleForm.sections,
-          directObjects: doForm.directObjects,
-          overheadWires: ohwForm.overheadWires,
-          arms: armForm.arms,
-          results: calculation.results,
-          displayResult: calculation.displayResult,
-        },
-      });
-      setIsSavedToDb(true);
-      try {
-        sessionStorage.setItem(
-          `${projectType}_cover`,
-          JSON.stringify(coverPayload),
-        );
-      } catch {}
-      calculation.setToast({
-        message: "Project information and calculation saved to database.",
-        type: "success",
-      });
-    } catch (err) {
-      calculation.setToast({
-        message:
-          err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "Failed to save project calculation.",
-        type: "error",
-      });
-    } finally {
-      setIsSavingProject(false);
-    }
-  };
-
   const handleGenerateReport = async () => {
-    if (
-      !calculation.isCalculated ||
-      calculation.loading ||
-      calculation.isInputsChanged ||
-      report.isGeneratingReport
-    ) {
+    if (calculation.loading || report.isGeneratingReport) {
+      return;
+    }
+    if (!calculation.isCalculated || calculation.isInputsChanged) {
+      setShowCalcRequiredModal(true);
       return;
     }
     const coverOverride = projectInfo
@@ -808,7 +926,7 @@ export default function StructuralPage() {
         const p2 = currentPoles[i];
         if (
           String(p1.zHeight ?? p1.height ?? "") !==
-          String(p2.zHeight ?? p2.height ?? "") ||
+            String(p2.zHeight ?? p2.height ?? "") ||
           String(p1.lowerDiameter ?? "") !== String(p2.lowerDiameter ?? "") ||
           String(p1.upperDiameter ?? "") !== String(p2.upperDiameter ?? "") ||
           String(p1.lowerThickness ?? "") !== String(p2.lowerThickness ?? "") ||
@@ -847,13 +965,13 @@ export default function StructuralPage() {
         const a2 = currentArms[i];
         if (
           String(a1.diameter ?? a1.diameterMm ?? "") !==
-          String(a2.diameter ?? a2.diameterMm ?? "") ||
+            String(a2.diameter ?? a2.diameterMm ?? "") ||
           String(a1.thickness ?? a1.thicknessMm ?? "") !==
-          String(a2.thickness ?? a2.thicknessMm ?? "") ||
+            String(a2.thickness ?? a2.thicknessMm ?? "") ||
           String(a1.length ?? a1.totalLengthM ?? "") !==
-          String(a2.length ?? a2.totalLengthM ?? "") ||
+            String(a2.length ?? a2.totalLengthM ?? "") ||
           String(a1.height ?? a1.zHeight ?? "") !==
-          String(a2.height ?? a2.zHeight ?? "")
+            String(a2.height ?? a2.zHeight ?? "")
         ) {
           return true;
         }
@@ -897,13 +1015,13 @@ export default function StructuralPage() {
     if (!isStandard || !standardPreset) return false;
     const presetOd = String(
       standardPreset.poleConfig?.overDesign ??
-      standardPreset.poleConfig?.overdesignFactor ??
-      "1",
+        standardPreset.poleConfig?.overdesignFactor ??
+        "1",
     );
     const currentOd = String(
       poleConfigForm.poleConfig?.overDesign ??
-      poleConfigForm.poleConfig?.overdesignFactor ??
-      "1",
+        poleConfigForm.poleConfig?.overdesignFactor ??
+        "1",
     );
     return presetOd !== currentOd;
   }, [
@@ -923,14 +1041,14 @@ export default function StructuralPage() {
       const p2 = currentPoles[i];
       if (
         String(p1.zHeight ?? p1.height ?? "") !==
-        String(p2.zHeight ?? p2.height ?? "") ||
+          String(p2.zHeight ?? p2.height ?? "") ||
         String(p1.lowerDiameter ?? "") !== String(p2.lowerDiameter ?? "") ||
         String(p1.upperDiameter ?? "") !== String(p2.upperDiameter ?? "") ||
         String(p1.lowerThickness ?? "") !== String(p2.lowerThickness ?? "") ||
         String(p1.upperThickness ?? "") !== String(p2.upperThickness ?? "") ||
         String(p1.material ?? "") !== String(p2.material ?? "") ||
         String(p1.poleType ?? p1.type ?? "") !==
-        String(p2.poleType ?? p2.type ?? "") ||
+          String(p2.poleType ?? p2.type ?? "") ||
         String(p1.name ?? "") !== String(p2.name ?? "")
       ) {
         return true;
@@ -974,15 +1092,15 @@ export default function StructuralPage() {
       const a2 = currentArms[i];
       if (
         String(a1.diameter ?? a1.diameterMm ?? "") !==
-        String(a2.diameter ?? a2.diameterMm ?? "") ||
+          String(a2.diameter ?? a2.diameterMm ?? "") ||
         String(a1.thickness ?? a1.thicknessMm ?? "") !==
-        String(a2.thickness ?? a2.thicknessMm ?? "") ||
+          String(a2.thickness ?? a2.thicknessMm ?? "") ||
         String(a1.length ?? a1.totalLengthM ?? "") !==
-        String(a2.length ?? a2.totalLengthM ?? "") ||
+          String(a2.length ?? a2.totalLengthM ?? "") ||
         String(a1.expLength ?? a1.expansionLengthMm ?? "") !==
-        String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
+          String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
         String(a1.height ?? a1.zHeight ?? "") !==
-        String(a2.height ?? a2.zHeight ?? "") ||
+          String(a2.height ?? a2.zHeight ?? "") ||
         String(a1.hDistance ?? "") !== String(a2.hDistance ?? "") ||
         String(a1.fixAngle ?? "0") !== String(a2.fixAngle ?? "0") ||
         String(a1.nnC ?? "0.7") !== String(a2.nnC ?? "0.7") ||
@@ -1022,8 +1140,7 @@ export default function StructuralPage() {
 
   const handleResetLowestHeight = () => {
     const defaultVal =
-      standardPreset?.poleConfig?.lowestHeight ??
-      (isUnderGL ? "-300" : "0");
+      standardPreset?.poleConfig?.lowestHeight ?? (isUnderGL ? "-300" : "0");
     poleConfigForm.updatePoleConfig({
       lowestHeight: defaultVal,
     });
@@ -1084,14 +1201,14 @@ export default function StructuralPage() {
       const p2 = pole;
       return (
         String(p1.zHeight ?? p1.height ?? "") !==
-        String(p2.zHeight ?? p2.height ?? "") ||
+          String(p2.zHeight ?? p2.height ?? "") ||
         String(p1.lowerDiameter ?? "") !== String(p2.lowerDiameter ?? "") ||
         String(p1.upperDiameter ?? "") !== String(p2.upperDiameter ?? "") ||
         String(p1.lowerThickness ?? "") !== String(p2.lowerThickness ?? "") ||
         String(p1.upperThickness ?? "") !== String(p2.upperThickness ?? "") ||
         String(p1.material ?? "") !== String(p2.material ?? "") ||
         String(p1.poleType ?? p1.type ?? "") !==
-        String(p2.poleType ?? p2.type ?? "") ||
+          String(p2.poleType ?? p2.type ?? "") ||
         String(p1.name ?? "") !== String(p2.name ?? "")
       );
     },
@@ -1125,15 +1242,15 @@ export default function StructuralPage() {
       const a2 = arm;
       return (
         String(a1.diameter ?? a1.diameterMm ?? "") !==
-        String(a2.diameter ?? a2.diameterMm ?? "") ||
+          String(a2.diameter ?? a2.diameterMm ?? "") ||
         String(a1.thickness ?? a1.thicknessMm ?? "") !==
-        String(a2.thickness ?? a2.thicknessMm ?? "") ||
+          String(a2.thickness ?? a2.thicknessMm ?? "") ||
         String(a1.length ?? a1.totalLengthM ?? "") !==
-        String(a2.length ?? a2.totalLengthM ?? "") ||
+          String(a2.length ?? a2.totalLengthM ?? "") ||
         String(a1.expLength ?? a1.expansionLengthMm ?? "") !==
-        String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
+          String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
         String(a1.height ?? a1.zHeight ?? "") !==
-        String(a2.height ?? a2.zHeight ?? "") ||
+          String(a2.height ?? a2.zHeight ?? "") ||
         String(a1.hDistance ?? "") !== String(a2.hDistance ?? "") ||
         String(a1.fixAngle ?? "0") !== String(a2.fixAngle ?? "0") ||
         String(a1.nnC ?? "0.7") !== String(a2.nnC ?? "0.7") ||
@@ -1234,7 +1351,7 @@ export default function StructuralPage() {
       sessionStorage.removeItem(`${projectType}_resultsOhw`);
       sessionStorage.removeItem(`${projectType}_showResults`);
       sessionStorage.removeItem(`${projectType}_calculatedInputsFingerprint`);
-    } catch { }
+    } catch {}
   };
 
   // ─── 4B. DYNAMIC ON GL <-> UNDER GL TRANSITION HANDLER ────────────────────────
@@ -1272,12 +1389,24 @@ export default function StructuralPage() {
   }, [isStandard, activeGroundPosition, isUnderGL]);
 
   // ─── QUICK SET & CLIPBOARD HANDLERS ────────────────────────────────────────
-  // 1. Poles
+  // 1. Poles (minimum 1 pole required — cannot be set to 0)
   const [quickPoleCount, setQuickPoleCount] = useState("");
   const handleQuickPoleCountOk = () => {
     const num = Number(quickPoleCount);
-    if (!num || isNaN(num) || num < 1) return;
+    if (isNaN(num)) return;
+    if (num < 1) {
+      calculation.showToast("At least 1 step pole is required.", "error");
+      return;
+    }
     const count = Math.min(Math.max(1, num), 6);
+    const currentLength = (poleForm.poles || []).length;
+    if (count < currentLength) {
+      requestReduce("step poles", currentLength, count, () => {
+        poleForm.setPoles((prev) => prev.slice(0, count));
+        setQuickPoleCount("");
+      });
+      return;
+    }
     poleForm.setPoles((prev) => {
       const current = [...prev];
       if (count > current.length) {
@@ -1295,12 +1424,20 @@ export default function StructuralPage() {
             quantity: "1",
           });
         }
-      } else if (count < current.length) {
-        return current.slice(0, count);
       }
       return current;
     });
     setQuickPoleCount("");
+  };
+
+  // ── Reduce Confirmation Modal State ──
+  const [reduceConfirm, setReduceConfirm] = useState({
+    open: false, // { from, to } | false
+    itemName: "",
+    onConfirm: null,
+  });
+  const requestReduce = (itemName, from, to, onConfirm) => {
+    setReduceConfirm({ open: { from, to }, itemName, onConfirm });
   };
 
   // ── Delete Confirmation Modal State ──
@@ -1444,6 +1581,14 @@ export default function StructuralPage() {
     const num = Number(quickDoCount);
     if (isNaN(num) || num < 0) return;
     const count = Math.min(Math.max(0, num), 10);
+    const currentLength = (doForm.directObjects || []).length;
+    if (count < currentLength) {
+      requestReduce("direct objects", currentLength, count, () => {
+        doForm.setDirectObjects((prev) => prev.slice(0, count));
+        setQuickDoCount("");
+      });
+      return;
+    }
     doForm.setDirectObjects((prev) => {
       const current = [...prev];
       if (count > current.length) {
@@ -1461,8 +1606,6 @@ export default function StructuralPage() {
             fixAngle: "0",
           });
         }
-      } else if (count < current.length) {
-        return current.slice(0, count);
       }
       return current;
     });
@@ -1545,6 +1688,14 @@ export default function StructuralPage() {
     const num = Number(quickOhwCount);
     if (isNaN(num) || num < 0) return;
     const count = Math.min(Math.max(0, num), 4);
+    const currentLength = (ohwForm.overheadWires || []).length;
+    if (count < currentLength) {
+      requestReduce("overhead wires", currentLength, count, () => {
+        ohwForm.setOverheadWires((prev) => prev.slice(0, count));
+        setQuickOhwCount("");
+      });
+      return;
+    }
     ohwForm.setOverheadWires((prev) => {
       const current = [...prev];
       if (count > current.length) {
@@ -1562,8 +1713,6 @@ export default function StructuralPage() {
             verticalAngle: "0",
           });
         }
-      } else if (count < current.length) {
-        return current.slice(0, count);
       }
       return current;
     });
@@ -1626,6 +1775,14 @@ export default function StructuralPage() {
     const num = Number(quickArmCount);
     if (isNaN(num) || num < 0) return;
     const count = Math.min(Math.max(0, num), 10);
+    const currentLength = (armForm.arms || []).length;
+    if (count < currentLength) {
+      requestReduce("arms", currentLength, count, () => {
+        armForm.setArms((prev) => prev.slice(0, count));
+        setQuickArmCount("");
+      });
+      return;
+    }
     armForm.setArms((prev) => {
       const current = [...prev];
       if (count > current.length) {
@@ -1646,8 +1803,6 @@ export default function StructuralPage() {
             armObjects: [],
           });
         }
-      } else if (count < current.length) {
-        return current.slice(0, count);
       }
       return current;
     });
@@ -1736,6 +1891,20 @@ export default function StructuralPage() {
     const num = Number(quickAoCounts[armIdx]);
     if (isNaN(num) || num < 0) return;
     const count = Math.min(Math.max(0, num), 5);
+    const currentLength = (armForm.arms?.[armIdx]?.armObjects || []).length;
+    if (count < currentLength) {
+      requestReduce("arm objects", currentLength, count, () => {
+        armForm.setArms((prev) => {
+          const next = [...prev];
+          const target = { ...next[armIdx] };
+          target.armObjects = (target.armObjects || []).slice(0, count);
+          next[armIdx] = target;
+          return next;
+        });
+        setQuickAoCounts((p) => ({ ...p, [armIdx]: "" }));
+      });
+      return;
+    }
     armForm.setArms((prev) => {
       const next = [...prev];
       const target = { ...next[armIdx] };
@@ -1753,10 +1922,6 @@ export default function StructuralPage() {
             quantity: "1",
           });
         }
-      } else if (count < current.length) {
-        target.armObjects = current.slice(0, count);
-        next[armIdx] = target;
-        return next;
       }
       target.armObjects = current;
       next[armIdx] = target;
@@ -1861,6 +2026,7 @@ export default function StructuralPage() {
 
   // Helper pengubah nilai Arm dan Arm Objects
   const handleUpdateArmField = (armIdx, field, value) => {
+    const targetArm = armForm.arms[armIdx];
     armForm.setArms((prev) => {
       const next = [...prev];
       const updated = { ...next[armIdx], [field]: value };
@@ -1883,17 +2049,99 @@ export default function StructuralPage() {
       next[armIdx] = updated;
       return next;
     });
+
+    armForm.setArmsErrors((prev) => {
+      if (!prev || Object.keys(prev).length === 0) return prev;
+      const next = { ...prev };
+      let changed = false;
+      const keys = [
+        targetArm?.idArm,
+        targetArm?.id,
+        String(armIdx + 1),
+      ].filter(Boolean);
+      const fieldsToClear =
+        field === "height" || field === "zHeight"
+          ? ["height", "zHeight"]
+          : [field];
+
+      keys.forEach((k) => {
+        if (!next[k]) return;
+        const copy = { ...next[k] };
+        fieldsToClear.forEach((f) => {
+          if (f in copy) {
+            delete copy[f];
+            changed = true;
+          }
+        });
+        next[k] = copy;
+      });
+
+      if (field === "name") {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
+    });
   };
 
   const handleUpdateArmObjectField = (armIdx, aoIdx, field, value) => {
+    const targetArm = armForm.arms[armIdx];
+    const targetAo = targetArm?.armObjects?.[aoIdx];
     armForm.setArms((prev) => {
       const next = [...prev];
-      const targetArm = { ...next[armIdx] };
-      const aos = [...(targetArm.armObjects || [])];
+      const nextArm = { ...next[armIdx] };
+      const aos = [...(nextArm.armObjects || [])];
       aos[aoIdx] = { ...aos[aoIdx], [field]: value };
-      targetArm.armObjects = aos;
-      next[armIdx] = targetArm;
+      nextArm.armObjects = aos;
+      next[armIdx] = nextArm;
       return next;
+    });
+
+    armForm.setAoErrors((prev) => {
+      if (!prev || Object.keys(prev).length === 0) return prev;
+      const next = { ...prev };
+      let changed = false;
+      const armIdKey = targetArm?.idArm || armIdx + 1;
+      const aoCompoundId = `${armIdKey}_${targetAo?.idAo || aoIdx + 1}`;
+      const keys = [
+        aoCompoundId,
+        targetAo?.idAo,
+        targetAo?.id,
+        String(aoIdx + 1),
+      ].filter(Boolean);
+
+      keys.forEach((k) => {
+        if (next[k] && field in next[k]) {
+          const copy = { ...next[k] };
+          delete copy[field];
+          next[k] = copy;
+          changed = true;
+        }
+      });
+
+      if (field === "name") {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
 
@@ -1904,16 +2152,27 @@ export default function StructuralPage() {
   const showOhw = true;
   const showArms = !isStandard || (armForm.arms && armForm.arms.length > 0);
 
-  const isReadyToReport =
-    Boolean(calculation.isCalculated) &&
-    !calculation.loading &&
-    !calculation.isInputsChanged;
-
   const hasCalculationResults = Boolean(
     !calculation.calculationError &&
-    (calculation.isCalculated || (calculation.results?.length > 0 && calculation.showResults)) &&
+    (calculation.isCalculated ||
+      (calculation.results?.length > 0 && calculation.showResults)) &&
     calculation.displayResult,
   );
+
+  // Already calculated & current input values match the last calculated snapshot
+  const isCalculationUpToDate =
+    Boolean(calculation.isCalculated) &&
+    !calculation.loading &&
+    !calculation.isInputsChanged &&
+    hasCalculationResults;
+
+  // Previously calculated, but input values have changed -> needs recalculation
+  const needsRecalculate =
+    hasCalculationResults &&
+    !calculation.loading &&
+    (calculation.isInputsChanged || !calculation.isCalculated);
+
+  const isReadyToReport = isCalculationUpToDate;
 
   // ─── 6. JSX RENDER VIEW ─────────────────────────────────────────────────────
   return (
@@ -1925,35 +2184,65 @@ export default function StructuralPage() {
       {/* ── TOP HEADER / BREADCRUMB BAR (Unified Project Tools Flow Header) ── */}
       <ProjectToolsFlowHeader currentStep="structural" />
 
+      {/* ── LOCKED BANNER (Displayed after draft is saved to selected project) ── */}
+      {isSavedToDb && projectInfo && (
+        <div className="mb-6 px-4 py-3 rounded border border-emerald-200 bg-emerald-50/80 text-emerald-800 text-xs md:text-sm flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>
+              <strong className="font-semibold">
+                Draft Saved &amp; Locked
+              </strong>{" "}
+              — Saved to project{" "}
+              <strong className="font-mono">
+                {projectInfo.projectNo}
+                {projectInfo.historyNo ? `-${projectInfo.historyNo}` : ""}
+              </strong>
+              . Inputs can no longer be edited; you may still review results or
+              generate the report below.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* ── ACCORDION SECTIONS ── */}
       <div className="space-y-10">
         {/* ── SECTION 1: Standard and Condition ── */}
         <div className="border border-gray-300 rounded bg-white overflow-hidden">
           <button
             type="button"
+            aria-expanded={openSections.condition}
             onClick={() => toggleSection("condition")}
-            className="w-full px-5 py-3.5 bg-gray-50/70 border-b border-gray-200 flex items-center justify-between text-left cursor-pointer hover:bg-gray-100/60 transition-colors"
+            className={`w-full px-5 py-4 bg-slate-100/70 border-b flex items-center justify-between text-left cursor-pointer hover:bg-slate-100 transition-colors duration-300 ${
+              openSections.condition ? "border-gray-200" : "border-transparent"
+            }`}
           >
-            <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+            <h2 className="text-sm md:text-[15px] font-medium text-[#0d3b66]">
               Standard and Condition
             </h2>
-            {openSections.condition ? (
-              <ChevronUp className="w-4 h-4 text-gray-500" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-gray-500" />
-            )}
+            <ChevronDown
+              className={`w-5 h-5 text-slate-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                openSections.condition ? "rotate-180" : "rotate-0"
+              }`}
+            />
           </button>
 
-          {openSections.condition && (
-            <div className="p-3.5 sm:p-5 grid grid-cols-[145px_1fr] sm:grid-cols-[220px_1fr] md:grid-cols-[260px_1fr] lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr] gap-3 sm:gap-5 md:gap-8">
-              {/* Left: Design Standard */}
+          <AccordionBody isOpen={openSections.condition} locked={isSavedToDb}>
+            <div className="p-3.5 sm:p-5 space-y-4">
+              {/* Top Header */}
               <div>
-                <label className="block text-xs md:text-sm font-semibold text-gray-900 mb-1">
+                <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium mb-0.5">
+                  <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                   Design Standard
-                </label>
-                <p className="text-xs text-gray-500 mb-2.5 sm:mb-3 leading-snug">
+                </h3>
+                <p className="text-xs md:text-sm text-gray-500 leading-snug">
                   Select a standard to view its required parameters.
                 </p>
+              </div>
+
+              {/* 2-Column Body: Standard List (Left) + Framed Detail Panel (Right) */}
+              <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr] gap-4 md:gap-6 items-stretch">
+                {/* Left: Design Standard Options */}
                 <div className="space-y-1.5 sm:space-y-2">
                   {DESIGN_STANDARDS.map((std) => {
                     const isSelected = selectedStandardTab === std.id;
@@ -1962,10 +2251,11 @@ export default function StructuralPage() {
                         key={std.id}
                         type="button"
                         onClick={() => handleSelectDesignStandard(std)}
-                        className={`w-full text-left px-3 sm:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${isSelected
+                        className={`w-full text-left px-3 sm:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                          isSelected
                             ? "border-blue-500 bg-blue-50/50 text-blue-900 font-medium"
                             : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white"
-                          }`}
+                        }`}
                       >
                         <span className="leading-tight">{std.label}</span>
                         {isSelected ? (
@@ -1977,124 +2267,132 @@ export default function StructuralPage() {
                     );
                   })}
                 </div>
-              </div>
 
-              {/* Right: Parameters or Under Development Notice */}
-              {selectedStandardTab === "old_lighting_pole" ? (
-                <div>
-                  <label className="block text-xs md:text-sm font-semibold text-gray-900 mb-1">
-                    Old JIL parameters
-                  </label>
-                  <p className="text-xs text-gray-500 mb-2.5 sm:mb-3 leading-snug">
-                    Pre-filled with default values. Adjust them to match your
-                    project requirements.
-                  </p>
-                  <div className="flex flex-col md:flex-row items-start gap-4 sm:gap-6">
-                    {/* Wind Speed */}
-                    <div className="w-full sm:w-[220px] max-w-[240px]">
-                      <label className="block text-xs font-medium text-gray-700 mb-1 sm:mb-1.5">
-                        Wind Speed{" "}
-                        <span className="text-red-500 font-semibold">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type="number"
-                          step="any"
-                          value={condition.designWindSpeed ?? "60"}
-                          onChange={(e) =>
-                            updateCondition({ designWindSpeed: e.target.value })
-                          }
-                          className="w-full pl-3 pr-12 py-2 rounded border border-gray-300 text-xs md:text-sm outline-none focus:border-gray-700 bg-white"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none whitespace-nowrap">
-                          m/s
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Air Density */}
-                    <div className="w-full sm:w-[220px] max-w-[240px]">
-                      <label className="block text-xs font-medium text-gray-700 mb-1 sm:mb-1.5">
-                        Air Density{" "}
-                        <span className="text-red-500 font-semibold">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type="number"
-                          step="any"
-                          value={condition.designAirDensity ?? "1.23"}
-                          onChange={(e) =>
-                            updateCondition({
-                              designAirDensity: e.target.value,
-                            })
-                          }
-                          className="w-full pl-3 pr-24 py-2 rounded border border-gray-300 text-xs md:text-sm outline-none focus:border-gray-700 bg-white"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none whitespace-nowrap">
-                          N · sec2/m4
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="h-full min-h-[140px] flex flex-col justify-center border border-gray-200 rounded p-6 bg-gray-50/50">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-gray-500 shrink-0 mt-0.5" />
-                    <div>
-                      <h3 className="text-xs md:text-sm font-semibold text-gray-900 mb-1">
-                        {
-                          DESIGN_STANDARDS.find(
-                            (s) => s.id === selectedStandardTab,
-                          )?.label
-                        }{" "}
-                        Standard Not Available
-                      </h3>
-                      <p className="text-xs md:text-sm text-gray-600 leading-relaxed">
-                        The "
-                        {
-                          DESIGN_STANDARDS.find(
-                            (s) => s.id === selectedStandardTab,
-                          )?.label
-                        }
-                        " design standard is currently under development. Only
-                        the "Old JIL" standard is available for calculations at
-                        this time.
+                {/* Right: Framed Parameters Panel or Under Development Notice */}
+                {selectedStandardTab === "old_lighting_pole" ? (
+                  <div className="h-full border border-gray-200 rounded bg-slate-50/50 p-4 sm:p-5 flex flex-col justify-start">
+                    <div className="pb-3.5 mb-4 border-b border-gray-200/80">
+                      <h4 className="text-xs md:text-sm font-medium text-[#0d3b66]">
+                        Old JIL Parameters
+                      </h4>
+                      <p className="text-xs md:text-sm text-gray-500 mt-0.5 leading-snug">
+                        Pre-filled with default values. Adjust them to match
+                        your project requirements.
                       </p>
                     </div>
+
+                    <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6">
+                      {/* Wind Speed */}
+                      <div className="w-full sm:w-[220px] max-w-[240px]">
+                        <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
+                          Wind Speed{" "}
+                          <span className="text-red-500 font-semibold">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            step="any"
+                            value={condition.designWindSpeed ?? "60"}
+                            onChange={(e) =>
+                              updateCondition({
+                                designWindSpeed: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 pl-3 md:pl-4 pr-12 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none whitespace-nowrap">
+                            m/s
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Air Density */}
+                      <div className="w-full sm:w-[220px] max-w-[240px]">
+                        <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
+                          Air Density{" "}
+                          <span className="text-red-500 font-semibold">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            step="any"
+                            value={condition.designAirDensity ?? "1.23"}
+                            onChange={(e) =>
+                              updateCondition({
+                                designAirDensity: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 pl-3 md:pl-4 pr-28 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none whitespace-nowrap">
+                            N · sec2/m4
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="h-full min-h-[140px] flex flex-col justify-center border border-gray-200 rounded p-6 bg-slate-50/50">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-gray-500 shrink-0 mt-0.5" />
+                      <div>
+                        <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-1">
+                          {
+                            DESIGN_STANDARDS.find(
+                              (s) => s.id === selectedStandardTab,
+                            )?.label
+                          }{" "}
+                          Standard Not Available
+                        </h3>
+                        <p className="text-xs md:text-sm text-gray-600 leading-relaxed">
+                          The "
+                          {
+                            DESIGN_STANDARDS.find(
+                              (s) => s.id === selectedStandardTab,
+                            )?.label
+                          }
+                          " design standard is currently under development. Only
+                          the "Old JIL" standard is available for calculations
+                          at this time.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+          </AccordionBody>
         </div>
 
         {/* ── SECTION 2: Pole Specifications (Combined Lowest Height & Pole Details) ── */}
         <div className="border border-gray-300 rounded bg-white overflow-hidden">
           <button
             type="button"
+            aria-expanded={openSections.spec}
             onClick={() => toggleSection("spec")}
-            className="w-full px-5 py-3.5 bg-gray-50/70 border-b border-gray-200 flex items-center justify-between text-left cursor-pointer hover:bg-gray-100/60 transition-colors"
+            className={`w-full px-5 py-4 bg-slate-100/70 border-b flex items-center justify-between text-left cursor-pointer hover:bg-slate-100 transition-colors duration-300 ${
+              openSections.spec ? "border-gray-200" : "border-transparent"
+            }`}
           >
-            <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+            <h2 className="text-sm md:text-[15px] font-medium text-[#0d3b66]">
               Pole Specifications
             </h2>
-            {openSections.spec ? (
-              <ChevronUp className="w-4 h-4 text-gray-500" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-gray-500" />
-            )}
+            <ChevronDown
+              className={`w-5 h-5 text-slate-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                openSections.spec ? "rotate-180" : "rotate-0"
+              }`}
+            />
           </button>
 
-          {openSections.spec && (
+          <AccordionBody isOpen={openSections.spec} locked={isSavedToDb}>
             <div className="p-5 space-y-6">
               {/* ── Sub-section 0: Embedment Length (Khusus mode Embedment) ── */}
               {isEmbedment && (
                 <div className="border border-gray-200 rounded p-4 bg-white">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-2">
-                        <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
+                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                         Embedment Length Input
                       </h3>
                     </div>
@@ -2106,7 +2404,7 @@ export default function StructuralPage() {
                     <div className="w-44 shrink-0">
                       <label
                         htmlFor="embedmentLength"
-                        className="block text-xs font-medium text-gray-700 mb-1.5"
+                        className="block text-xs md:text-sm text-gray-700 mb-1.5"
                       >
                         Embedment Length{" "}
                         <span className="text-red-500 font-semibold">*</span>
@@ -2141,12 +2439,13 @@ export default function StructuralPage() {
                               });
                             }
                           }}
-                          className={`w-full h-10 pl-3.5 pr-12 rounded-md border text-sm outline-none transition-colors ${poleConfigForm.poleConfigErrors?.embedmentLength
-                              ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                              : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                            }`}
+                          className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                            poleConfigForm.poleConfigErrors?.embedmentLength
+                              ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                              : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                          }`}
                         />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs font-medium pointer-events-none">
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                           mm
                         </span>
                       </div>
@@ -2173,8 +2472,8 @@ export default function StructuralPage() {
               <div className="border border-gray-200 rounded p-4 bg-white">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-2">
-                      <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
+                    <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                      <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                       Lowest Height Position
                     </h3>
                   </div>
@@ -2195,7 +2494,7 @@ export default function StructuralPage() {
                 <div className="mb-4">
                   <label
                     htmlFor="lowestHeight"
-                    className="block text-xs font-medium text-gray-700 mb-1.5"
+                    className="block text-xs md:text-sm text-gray-700 mb-1.5"
                   >
                     Lowest Height{" "}
                     <span className="text-red-500 font-semibold">*</span>
@@ -2219,12 +2518,13 @@ export default function StructuralPage() {
                           });
                         }
                       }}
-                      className={`w-full h-10 pl-3.5 pr-12 rounded-md border text-sm outline-none transition-colors ${poleConfigForm.poleConfigErrors?.lowestHeight
-                          ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                          : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                        }`}
+                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                        poleConfigForm.poleConfigErrors?.lowestHeight
+                          ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                          : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                      }`}
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs font-medium pointer-events-none">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                       mm
                     </span>
                   </div>
@@ -2239,7 +2539,7 @@ export default function StructuralPage() {
                 {/* Reference Diagram Image */}
                 <div className="w-full border border-gray-200 rounded-lg bg-slate-50/60 p-3 sm:p-4 flex flex-col overflow-hidden">
                   <div className="w-full mb-2 flex items-center gap-2">
-                    <span className="text-xs font-semibold text-gray-700">
+                    <span className="text-xs md:text-sm font-reguler text-gray-700">
                       Reference Diagram (Lowest Position)
                     </span>
                   </div>
@@ -2257,10 +2557,13 @@ export default function StructuralPage() {
               <div className="border border-gray-200 rounded p-4 bg-white">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <span className="text-xs font-semibold text-gray-900">
+                    <label
+                      htmlFor="overdesignFactor"
+                      className="text-xs md:text-sm text-gray-700"
+                    >
                       Overdesign Factor{" "}
                       <span className="text-red-500 font-semibold">*</span>
-                    </span>
+                    </label>
                     <div className="w-44">
                       <input
                         id="overdesignFactor"
@@ -2288,11 +2591,12 @@ export default function StructuralPage() {
                             });
                           }
                         }}
-                        className={`w-full h-10 px-3.5 rounded-md border text-sm outline-none transition-colors ${poleConfigForm.poleConfigErrors?.overdesignFactor ||
-                            poleConfigForm.poleConfigErrors?.overDesign
-                            ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                            : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                          }`}
+                        className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                          poleConfigForm.poleConfigErrors?.overdesignFactor ||
+                          poleConfigForm.poleConfigErrors?.overDesign
+                            ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                            : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                        }`}
                       />
                     </div>
                   </div>
@@ -2312,24 +2616,26 @@ export default function StructuralPage() {
 
                 {(poleConfigForm.poleConfigErrors?.overdesignFactor ||
                   poleConfigForm.poleConfigErrors?.overDesign) && (
-                    <p className="text-[11px] text-red-500 mt-1.5">
-                      *
-                      {poleConfigForm.poleConfigErrors?.overdesignFactor ||
-                        poleConfigForm.poleConfigErrors?.overDesign}
-                    </p>
-                  )}
+                  <p className="text-[11px] text-red-500 mt-1.5">
+                    *
+                    {poleConfigForm.poleConfigErrors?.overdesignFactor ||
+                      poleConfigForm.poleConfigErrors?.overDesign}
+                  </p>
+                )}
               </div>
 
               {/* ── Sub-section 3: Step Poles ── */}
               <div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
-                      Step Poles
-                    </h3>
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                        {isStandard ? "Step Pole Details" : "Step Pole"}
+                      </h3>
+                    </div>
                     {!isStandard && (
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs md:text-sm text-gray-500 mt-0.5">
                         Configure up to 6 Step Poles with their respective
                         specifications.
                       </p>
@@ -2337,30 +2643,17 @@ export default function StructuralPage() {
                   </div>
 
                   {!isStandard && (
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded bg-gray-100 border border-gray-200 text-xs font-medium text-gray-700">
-                        {poleForm.poles.length} / 6 Poles
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="1"
-                          max="6"
-                          value={quickPoleCount}
-                          onChange={(e) => setQuickPoleCount(e.target.value)}
-                          placeholder="Number of step poles"
-                          className="w-36 px-2.5 py-1 text-xs border border-gray-300 rounded outline-none focus:border-gray-600 bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleQuickPoleCountOk}
-                          className="px-3 py-1 text-xs font-medium border border-gray-300 rounded hover:bg-gray-100 text-gray-700 cursor-pointer"
-                        >
-                          OK
-                        </button>
-                      </div>
-                    </div>
+                    <QuickCountControl
+                      count={poleForm.poles.length}
+                      min={1}
+                      max={6}
+                      label="Poles"
+                      value={quickPoleCount}
+                      onChange={setQuickPoleCount}
+                      onConfirm={handleQuickPoleCountOk}
+                      placeholder="Number of step poles"
+                      inputWidthClass="w-44"
+                    />
                   )}
                 </div>
 
@@ -2368,7 +2661,7 @@ export default function StructuralPage() {
                   {(poleForm.poles || []).map((pole, idx) => (
                     <div
                       key={pole.id || idx}
-                      className="p-4 rounded border border-gray-200 bg-white space-y-3 shadow-2xs"
+                      className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
                     >
                       {/* Pole Card Header */}
                       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
@@ -2378,9 +2671,6 @@ export default function StructuralPage() {
                           </span>
                           <span className="text-xs font-semibold text-gray-900">
                             Step Pole
-                          </span>
-                          <span className="text-[11px] text-gray-500">
-                            {pole.poleType || "Straight"} Type
                           </span>
                         </div>
 
@@ -2404,7 +2694,7 @@ export default function StructuralPage() {
                               type="button"
                               onClick={() => handleCopyPole(pole)}
                               title="Copy Pole"
-                              className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer"
+                              className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
@@ -2413,14 +2703,19 @@ export default function StructuralPage() {
                               onClick={() => handlePastePole(idx)}
                               disabled={!poleClipboard}
                               title="Paste Pole"
-                              className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer disabled:opacity-40"
+                              className={`p-1.5 border rounded transition-colors ${
+                                poleClipboard
+                                  ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                  : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
+                              }`}
                             >
                               <FileText className="w-3.5 h-3.5" />
                             </button>
+                            <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
                             <button
                               type="button"
                               onClick={() => handleResetPole(idx)}
-                              className="px-3 py-1 border border-red-200 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                              className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
                               title="Reset Step Pole"
                             >
                               Reset
@@ -2433,7 +2728,7 @@ export default function StructuralPage() {
                                     handleDeletePole(idx),
                                   )
                                 }
-                                className="px-2.5 py-1 border border-red-300 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                 title="Delete Step Pole"
                               >
                                 Delete
@@ -2455,12 +2750,16 @@ export default function StructuralPage() {
                           poleType.toLowerCase() === "straight";
                         return (
                           <div
-                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${isStraight ? "xl:grid-cols-7" : "xl:grid-cols-9"} gap-2.5`}
+                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
+                              isStraight
+                                ? "xl:grid-cols-[1.5fr_1fr_1fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                                : "xl:grid-cols-[1.5fr_1.05fr_1.05fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                            } gap-2.5`}
                           >
                             {/* Pole Name */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Pole Name"
                               >
                                 Pole Name{" "}
@@ -2480,10 +2779,11 @@ export default function StructuralPage() {
                                     },
                                   )
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.name
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  poleErr.name
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {formatInlineError(poleErr.name) && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -2495,7 +2795,7 @@ export default function StructuralPage() {
                             {/* Material */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Material"
                               >
                                 Material{" "}
@@ -2503,31 +2803,26 @@ export default function StructuralPage() {
                                   *
                                 </span>
                               </label>
-                              <select
+                              <FormSelect
                                 id={`pole-${pole.id || idx + 1}-material`}
                                 value={pole.material || "STK400"}
-                                onChange={(e) =>
+                                onChange={(val) =>
                                   poleForm.updatePole(
                                     pole.id || String(idx + 1),
                                     {
-                                      material: e.target.value,
+                                      material: val,
                                     },
                                   )
                                 }
-                                className="w-full h-10 px-2 rounded-md border border-gray-300 text-xs md:text-sm outline-none focus:border-gray-800 focus:ring-1 focus:ring-gray-800 bg-white cursor-pointer transition-colors"
-                              >
-                                {MATERIAL_OPTIONS.map((m) => (
-                                  <option key={m.value} value={m.value}>
-                                    {m.label}
-                                  </option>
-                                ))}
-                              </select>
+                                options={MATERIAL_OPTIONS}
+                                className="h-10 !py-0 !rounded-md"
+                              />
                             </div>
 
                             {/* Pole Type */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Pole Type"
                               >
                                 Pole Type{" "}
@@ -2535,11 +2830,10 @@ export default function StructuralPage() {
                                   *
                                 </span>
                               </label>
-                              <select
+                              <FormSelect
                                 id={`pole-${pole.id || idx + 1}-poleType`}
                                 value={pole.poleType || pole.type || "Straight"}
-                                onChange={(e) => {
-                                  const newType = e.target.value;
+                                onChange={(newType) => {
                                   const updates = {
                                     poleType: newType,
                                     type: newType,
@@ -2559,17 +2853,15 @@ export default function StructuralPage() {
                                     updates,
                                   );
                                 }}
-                                className="w-full h-10 px-2 rounded-md border border-gray-300 text-xs md:text-sm outline-none focus:border-gray-800 focus:ring-1 focus:ring-gray-800 bg-white cursor-pointer transition-colors"
-                              >
-                                <option value="Straight">Straight</option>
-                                <option value="Taper">Taper</option>
-                              </select>
+                                options={POLE_TYPE_OPTIONS}
+                                className="h-10 !py-0 !rounded-md"
+                              />
                             </div>
 
                             {/* Diameter (Lower / Straight) */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title={
                                   isStraight ? "Diameter" : "Lower Diameter"
                                 }
@@ -2596,13 +2888,14 @@ export default function StructuralPage() {
                                       },
                                     );
                                   }}
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.lowerDiameter ||
-                                      (isStraight && poleErr.upperDiameter)
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    poleErr.lowerDiameter ||
+                                    (isStraight && poleErr.upperDiameter)
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -2624,7 +2917,7 @@ export default function StructuralPage() {
                             {!isStraight && (
                               <div>
                                 <label
-                                  className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                   title="Upper Diameter"
                                 >
                                   Upper Diameter{" "}
@@ -2645,12 +2938,13 @@ export default function StructuralPage() {
                                         },
                                       )
                                     }
-                                    className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.upperDiameter
-                                        ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                        : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                      }`}
+                                    className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      poleErr.upperDiameter
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
                                   />
-                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                     mm
                                   </span>
                                 </div>
@@ -2665,7 +2959,7 @@ export default function StructuralPage() {
                             {/* Thickness (Lower / Straight) */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title={
                                   isStraight ? "Thickness" : "Lower Thickness"
                                 }
@@ -2693,13 +2987,14 @@ export default function StructuralPage() {
                                       },
                                     );
                                   }}
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.lowerThickness ||
-                                      (isStraight && poleErr.upperThickness)
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    poleErr.lowerThickness ||
+                                    (isStraight && poleErr.upperThickness)
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -2721,7 +3016,7 @@ export default function StructuralPage() {
                             {!isStraight && (
                               <div>
                                 <label
-                                  className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                   title="Upper Thickness"
                                 >
                                   Upper Thickness{" "}
@@ -2743,12 +3038,13 @@ export default function StructuralPage() {
                                         },
                                       )
                                     }
-                                    className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.upperThickness
-                                        ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                        : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                      }`}
+                                    className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      poleErr.upperThickness
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
                                   />
-                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                     mm
                                   </span>
                                 </div>
@@ -2763,7 +3059,7 @@ export default function StructuralPage() {
                             {/* Height */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Height"
                               >
                                 Height{" "}
@@ -2784,12 +3080,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.zHeight
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    poleErr.zHeight
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -2803,7 +3100,7 @@ export default function StructuralPage() {
                             {/* Quantity */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Quantity"
                               >
                                 Quantity{" "}
@@ -2825,12 +3122,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${poleErr.quantity
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    poleErr.quantity
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   pcs
                                 </span>
                               </div>
@@ -2860,7 +3158,7 @@ export default function StructuralPage() {
                 </div>
               </div>
             </div>
-          )}
+          </AccordionBody>
         </div>
 
         {/* ── SECTION 3: Direct Object Specifications ── */}
@@ -2868,29 +3166,41 @@ export default function StructuralPage() {
           <div className="border border-gray-300 rounded bg-white overflow-hidden">
             <button
               type="button"
+              aria-expanded={openSections.directObject}
               onClick={() => toggleSection("directObject")}
-              className="w-full px-5 py-3.5 bg-gray-50/70 border-b border-gray-200 flex items-center justify-between text-left cursor-pointer hover:bg-gray-100/60 transition-colors"
+              className={`w-full px-5 py-4 bg-slate-100/70 border-b flex items-center justify-between text-left cursor-pointer hover:bg-slate-100 transition-colors duration-300 ${
+                openSections.directObject
+                  ? "border-gray-200"
+                  : "border-transparent"
+              }`}
             >
-              <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+              <h2 className="text-sm md:text-[15px] font-medium text-[#0d3b66]">
                 Direct Object Specifications
               </h2>
-              {openSections.directObject ? (
-                <ChevronUp className="w-4 h-4 text-gray-500" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-gray-500" />
-              )}
+              <ChevronDown
+                className={`w-5 h-5 text-slate-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  openSections.directObject ? "rotate-180" : "rotate-0"
+                }`}
+              />
             </button>
 
-            {openSections.directObject && (
+            <AccordionBody
+              isOpen={openSections.directObject}
+              locked={isSavedToDb}
+            >
               <div className="p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
-                      Direct Objects
-                    </h3>
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                        {isStandard
+                          ? "Direct Object Details"
+                          : "Direct Objects"}
+                      </h3>
+                    </div>
                     {!isStandard && (
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs md:text-sm text-gray-500 mt-0.5">
                         Configure up to 10 Direct Objects with their respective
                         specifications.
                       </p>
@@ -2898,30 +3208,17 @@ export default function StructuralPage() {
                   </div>
 
                   {!isStandard && (
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded bg-gray-100 border border-gray-200 text-xs font-medium text-gray-700">
-                        {doForm.directObjects.length} / 10 Objects
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          max="10"
-                          value={quickDoCount}
-                          onChange={(e) => setQuickDoCount(e.target.value)}
-                          placeholder="Number of direct objects"
-                          className="w-40 px-2.5 py-1 text-xs border border-gray-300 rounded outline-none focus:border-gray-600 bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleQuickDoCountOk}
-                          className="px-3 py-1 text-xs font-medium border border-gray-300 rounded hover:bg-gray-100 text-gray-700 cursor-pointer"
-                        >
-                          OK
-                        </button>
-                      </div>
-                    </div>
+                    <QuickCountControl
+                      count={doForm.directObjects.length}
+                      min={0}
+                      max={10}
+                      label="Objects"
+                      value={quickDoCount}
+                      onChange={setQuickDoCount}
+                      onConfirm={handleQuickDoCountOk}
+                      placeholder="Number of direct objects"
+                      inputWidthClass="w-52"
+                    />
                   )}
                 </div>
 
@@ -2941,7 +3238,7 @@ export default function StructuralPage() {
                       return (
                         <div
                           key={obj.idDo || idx}
-                          className="p-4 rounded border border-gray-200 bg-white space-y-3 shadow-2xs"
+                          className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
                         >
                           <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                             <div className="flex items-center gap-2">
@@ -2950,12 +3247,6 @@ export default function StructuralPage() {
                               </span>
                               <span className="text-xs font-semibold text-gray-900">
                                 Direct Object
-                              </span>
-                              <span className="text-[11px] text-gray-500">
-                                {obj.type === "directional"
-                                  ? "Directional"
-                                  : "Omni"}{" "}
-                                Type
                               </span>
                             </div>
 
@@ -2979,7 +3270,7 @@ export default function StructuralPage() {
                                   type="button"
                                   onClick={() => handleCopyDo(obj)}
                                   title="Copy"
-                                  className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer"
+                                  className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
@@ -2988,14 +3279,19 @@ export default function StructuralPage() {
                                   onClick={() => handlePasteDo(idx)}
                                   disabled={!doClipboard}
                                   title="Paste"
-                                  className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer disabled:opacity-40"
+                                  className={`p-1.5 border rounded transition-colors ${
+                                    doClipboard
+                                      ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                      : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
+                                  }`}
                                 >
                                   <FileText className="w-3.5 h-3.5" />
                                 </button>
+                                <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
                                 <button
                                   type="button"
                                   onClick={() => handleResetDo(idx)}
-                                  className="px-3 py-1 border border-red-200 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                  className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                   title="Reset Direct Object"
                                 >
                                   Reset
@@ -3007,7 +3303,7 @@ export default function StructuralPage() {
                                       handleDeleteDo(idx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-300 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                   title="Delete Direct Object"
                                 >
                                   Delete
@@ -3017,15 +3313,16 @@ export default function StructuralPage() {
                           </div>
 
                           <div
-                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${obj.type === "directional"
-                                ? "xl:grid-cols-9"
-                                : "xl:grid-cols-7"
-                              } gap-2.5`}
+                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
+                              obj.type === "directional"
+                                ? "xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_1fr_0.65fr_0.75fr_0.95fr]"
+                                : "xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
+                            } gap-2.5`}
                           >
                             {/* Object Name */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Object Name"
                               >
                                 Object Name{" "}
@@ -3042,10 +3339,11 @@ export default function StructuralPage() {
                                     name: e.target.value,
                                   })
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.name
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  doErr.name
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {doErr.name && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -3057,7 +3355,7 @@ export default function StructuralPage() {
                             {/* Object Type */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Object Type"
                               >
                                 Object Type{" "}
@@ -3065,25 +3363,18 @@ export default function StructuralPage() {
                                   *
                                 </span>
                               </label>
-                              <select
+                              <FormSelect
                                 id={`do-${obj.idDo || obj.id || idx + 1}-type`}
                                 value={obj.type || "omni"}
-                                onChange={(e) =>
+                                onChange={(val) =>
                                   doForm.updateDo(obj.idDo || String(idx + 1), {
-                                    type: e.target.value,
+                                    type: val,
                                   })
                                 }
-                                className={`w-full h-10 px-2 rounded-md border text-xs md:text-sm outline-none cursor-pointer transition-colors ${doErr.type
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
-                              >
-                                {OBJECT_TYPE_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                                options={OBJECT_TYPE_OPTIONS}
+                                hasError={!!doErr.type}
+                                className="h-10 !py-0 !rounded-md"
+                              />
                               {doErr.type && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
                                   *{doErr.type}
@@ -3094,7 +3385,7 @@ export default function StructuralPage() {
                             {/* Front Area */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Front Area"
                               >
                                 Front Area{" "}
@@ -3116,12 +3407,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.frontArea
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    doErr.frontArea
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   m²
                                 </span>
                               </div>
@@ -3136,7 +3428,7 @@ export default function StructuralPage() {
                             {obj.type === "directional" && (
                               <div>
                                 <label
-                                  className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                   title="Side Area"
                                 >
                                   Side Area{" "}
@@ -3158,12 +3450,13 @@ export default function StructuralPage() {
                                         },
                                       )
                                     }
-                                    className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.sideArea
-                                        ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                        : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                      }`}
+                                    className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      doErr.sideArea
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
                                   />
-                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                     m²
                                   </span>
                                 </div>
@@ -3178,7 +3471,7 @@ export default function StructuralPage() {
                             {/* Weight */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Weight"
                               >
                                 Weight{" "}
@@ -3200,12 +3493,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.weight
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    doErr.weight
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   kg
                                 </span>
                               </div>
@@ -3219,7 +3513,7 @@ export default function StructuralPage() {
                             {/* Height */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Height"
                               >
                                 Height{" "}
@@ -3240,12 +3534,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.zHeight
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    doErr.zHeight
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -3259,7 +3554,7 @@ export default function StructuralPage() {
                             {/* nnC */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="nnC"
                               >
                                 nnC{" "}
@@ -3277,10 +3572,11 @@ export default function StructuralPage() {
                                     nnC: e.target.value,
                                   })
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.nnC
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  doErr.nnC
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {doErr.nnC && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -3292,7 +3588,7 @@ export default function StructuralPage() {
                             {/* Quantity */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Quantity"
                               >
                                 Quantity{" "}
@@ -3314,12 +3610,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.quantity
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    doErr.quantity
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   pcs
                                 </span>
                               </div>
@@ -3334,7 +3631,7 @@ export default function StructuralPage() {
                             {obj.type === "directional" && (
                               <div>
                                 <label
-                                  className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                  className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                   title="Fix Angle"
                                 >
                                   Fix Angle{" "}
@@ -3355,12 +3652,13 @@ export default function StructuralPage() {
                                         },
                                       )
                                     }
-                                    className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${doErr.fixAngle
-                                        ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                        : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                      }`}
+                                    className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                      doErr.fixAngle
+                                        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                        : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                    }`}
                                   />
-                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                     deg
                                   </span>
                                 </div>
@@ -3390,7 +3688,7 @@ export default function StructuralPage() {
                   </button>
                 )}
               </div>
-            )}
+            </AccordionBody>
           </div>
         )}
 
@@ -3399,61 +3697,49 @@ export default function StructuralPage() {
           <div className="border border-gray-300 rounded bg-white overflow-hidden">
             <button
               type="button"
+              aria-expanded={openSections.ohw}
               onClick={() => toggleSection("ohw")}
-              className="w-full px-5 py-3.5 bg-gray-50/70 border-b border-gray-200 flex items-center justify-between text-left cursor-pointer hover:bg-gray-100/60 transition-colors"
+              className={`w-full px-5 py-4 bg-slate-100/70 border-b flex items-center justify-between text-left cursor-pointer hover:bg-slate-100 transition-colors duration-300 ${
+                openSections.ohw ? "border-gray-200" : "border-transparent"
+              }`}
             >
-              <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+              <h2 className="text-sm md:text-[15px] font-medium text-[#0d3b66]">
                 Overhead Wire (OHW) Specifications
               </h2>
-              {openSections.ohw ? (
-                <ChevronUp className="w-4 h-4 text-gray-500" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-gray-500" />
-              )}
+              <ChevronDown
+                className={`w-5 h-5 text-slate-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  openSections.ohw ? "rotate-180" : "rotate-0"
+                }`}
+              />
             </button>
 
-            {openSections.ohw && (
+            <AccordionBody isOpen={openSections.ohw} locked={isSavedToDb}>
               <div className="p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
                   <div>
                     <div className="flex items-center gap-3">
-                      <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
-                        <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
+                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                         Overhead Wires
                       </h3>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs md:text-sm text-gray-500 mt-0.5">
                       Configure up to 4 Overhead Wires with their respective
                       specifications.
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded bg-gray-100 border border-gray-200 text-xs font-medium text-gray-700">
-                      {ohwForm.overheadWires.length} / 4 Overhead Wires
-                    </span>
-
-                    {!isStandard && (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          max="4"
-                          value={quickOhwCount}
-                          onChange={(e) => setQuickOhwCount(e.target.value)}
-                          placeholder="Number of overhead wires"
-                          className="w-44 px-2.5 py-1 text-xs border border-gray-300 rounded outline-none focus:border-gray-600 bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleQuickOhwCountOk}
-                          className="px-3 py-1 text-xs font-medium border border-gray-300 rounded hover:bg-gray-100 text-gray-700 cursor-pointer"
-                        >
-                          OK
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <QuickCountControl
+                    count={ohwForm.overheadWires.length}
+                    min={0}
+                    max={4}
+                    label="Overhead Wires"
+                    value={quickOhwCount}
+                    onChange={setQuickOhwCount}
+                    onConfirm={handleQuickOhwCountOk}
+                    placeholder="Number of overhead wires"
+                    inputWidthClass="w-56"
+                  />
                 </div>
 
                 {ohwForm.overheadWires.length === 0 ? (
@@ -3472,7 +3758,7 @@ export default function StructuralPage() {
                       return (
                         <div
                           key={wire.idOhw || idx}
-                          className="p-4 rounded border border-gray-200 bg-white space-y-3 shadow-2xs"
+                          className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-3 shadow-2xs"
                         >
                           <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                             <div className="flex items-center gap-2">
@@ -3489,7 +3775,7 @@ export default function StructuralPage() {
                                 type="button"
                                 onClick={() => handleCopyOhw(wire)}
                                 title="Copy"
-                                className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer"
+                                className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                               >
                                 <Copy className="w-3.5 h-3.5" />
                               </button>
@@ -3498,14 +3784,19 @@ export default function StructuralPage() {
                                 onClick={() => handlePasteOhw(idx)}
                                 disabled={!ohwClipboard}
                                 title="Paste"
-                                className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer disabled:opacity-40"
+                                className={`p-1.5 border rounded transition-colors ${
+                                  ohwClipboard
+                                    ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                    : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
+                                }`}
                               >
                                 <FileText className="w-3.5 h-3.5" />
                               </button>
+                              <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
                               <button
                                 type="button"
                                 onClick={() => handleResetOhw(idx)}
-                                className="px-3 py-1 border border-red-200 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
                               >
                                 Reset
                               </button>
@@ -3516,7 +3807,7 @@ export default function StructuralPage() {
                                     handleDeleteOhw(idx),
                                   )
                                 }
-                                className="px-2.5 py-1 border border-red-300 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                 title="Delete Overhead Wire"
                               >
                                 Delete
@@ -3524,14 +3815,14 @@ export default function StructuralPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-[1.7fr_1.1fr_1fr_1fr_1fr_0.75fr_0.65fr_0.9fr_0.9fr] gap-2.5">
                             {/* 1. Overhead Wire Name */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Overhead Wire Name"
                               >
-                                Overhead Wire Name{" "}
+                                OHW Name{" "}
                                 <span className="text-red-500 font-semibold">
                                   *
                                 </span>
@@ -3549,10 +3840,11 @@ export default function StructuralPage() {
                                     },
                                   )
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.name
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  ohwErr.name
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {ohwErr.name && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -3564,7 +3856,7 @@ export default function StructuralPage() {
                             {/* 2. Weight */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Weight"
                               >
                                 Weight{" "}
@@ -3586,12 +3878,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-11 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.weight
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-14 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.weight
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   kg/m
                                 </span>
                               </div>
@@ -3605,7 +3898,7 @@ export default function StructuralPage() {
                             {/* 3. Diameter */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Diameter"
                               >
                                 Diameter{" "}
@@ -3627,12 +3920,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.diameter
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.diameter
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -3646,7 +3940,7 @@ export default function StructuralPage() {
                             {/* 4. Height */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Height"
                               >
                                 Height{" "}
@@ -3668,12 +3962,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.zHeight
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.zHeight
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -3687,7 +3982,7 @@ export default function StructuralPage() {
                             {/* 5. Span */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Span"
                               >
                                 Span{" "}
@@ -3709,12 +4004,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.span
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.span
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -3728,7 +4024,7 @@ export default function StructuralPage() {
                             {/* 6. Sagging Ratio */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Sagging Ratio"
                               >
                                 Sagging Ratio{" "}
@@ -3750,12 +4046,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-7 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.saggingRatio
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-2.5 pr-7 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.saggingRatio
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   %
                                 </span>
                               </div>
@@ -3769,7 +4066,7 @@ export default function StructuralPage() {
                             {/* 7. nnC */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="nnC"
                               >
                                 nnC{" "}
@@ -3790,10 +4087,11 @@ export default function StructuralPage() {
                                     },
                                   )
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.nnC
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  ohwErr.nnC
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {ohwErr.nnC && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -3805,7 +4103,7 @@ export default function StructuralPage() {
                             {/* 8. Fix Angle */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Fix Angle"
                               >
                                 Fix Angle{" "}
@@ -3827,12 +4125,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.fixAngle
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.fixAngle
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   deg
                                 </span>
                               </div>
@@ -3846,7 +4145,7 @@ export default function StructuralPage() {
                             {/* 9. Vertical Angle */}
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Vertical Angle"
                               >
                                 Vertical Angle{" "}
@@ -3868,12 +4167,13 @@ export default function StructuralPage() {
                                       },
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${ohwErr.verticalAngle
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    ohwErr.verticalAngle
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   deg
                                 </span>
                               </div>
@@ -3902,7 +4202,7 @@ export default function StructuralPage() {
                   </button>
                 )}
               </div>
-            )}
+            </AccordionBody>
           </div>
         )}
 
@@ -3911,29 +4211,34 @@ export default function StructuralPage() {
           <div className="border border-gray-300 rounded bg-white overflow-hidden">
             <button
               type="button"
+              aria-expanded={openSections.arm}
               onClick={() => toggleSection("arm")}
-              className="w-full px-5 py-3.5 bg-gray-50/70 border-b border-gray-200 flex items-center justify-between text-left cursor-pointer hover:bg-gray-100/60 transition-colors"
+              className={`w-full px-5 py-4 bg-slate-100/70 border-b flex items-center justify-between text-left cursor-pointer hover:bg-slate-100 transition-colors duration-300 ${
+                openSections.arm ? "border-gray-200" : "border-transparent"
+              }`}
             >
-              <h2 className="text-xs md:text-sm font-semibold text-gray-900">
+              <h2 className="text-sm md:text-[15px] font-medium text-[#0d3b66]">
                 Arm and Object Specifications
               </h2>
-              {openSections.arm ? (
-                <ChevronUp className="w-4 h-4 text-gray-500" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-gray-500" />
-              )}
+              <ChevronDown
+                className={`w-5 h-5 text-slate-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  openSections.arm ? "rotate-180" : "rotate-0"
+                }`}
+              />
             </button>
 
-            {openSections.arm && (
+            <AccordionBody isOpen={openSections.arm} locked={isSavedToDb}>
               <div className="p-5 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-xs md:text-sm font-semibold text-blue-900 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-blue-600 rounded-full inline-block" />
-                      Arms
-                    </h3>
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                        {isStandard ? "Arm Details" : "Arms"}
+                      </h3>
+                    </div>
                     {!isStandard && (
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs md:text-sm text-gray-500 mt-0.5">
                         Configure up to 10 Arms with their respective
                         specifications.
                       </p>
@@ -3941,30 +4246,17 @@ export default function StructuralPage() {
                   </div>
 
                   {!isStandard && (
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded bg-gray-100 border border-gray-200 text-xs font-medium text-gray-700">
-                        {armForm.arms.length} / 10 Arms
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          max="10"
-                          value={quickArmCount}
-                          onChange={(e) => setQuickArmCount(e.target.value)}
-                          placeholder="Number of arms"
-                          className="w-36 px-2.5 py-1 text-xs border border-gray-300 rounded outline-none focus:border-gray-600 bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleQuickArmCountOk}
-                          className="px-3 py-1 text-xs font-medium border border-gray-300 rounded hover:bg-gray-100 text-gray-700 cursor-pointer"
-                        >
-                          OK
-                        </button>
-                      </div>
-                    </div>
+                    <QuickCountControl
+                      count={armForm.arms.length}
+                      min={0}
+                      max={10}
+                      label="Arms"
+                      value={quickArmCount}
+                      onChange={setQuickArmCount}
+                      onConfirm={handleQuickArmCountOk}
+                      placeholder="Number of arms"
+                      inputWidthClass="w-40"
+                    />
                   )}
                 </div>
 
@@ -3984,7 +4276,7 @@ export default function StructuralPage() {
                       return (
                         <div
                           key={arm.idArm || armIdx}
-                          className="p-4 rounded border border-gray-200 bg-white space-y-4 shadow-2xs"
+                          className="p-4 rounded border border-gray-200 bg-white hover:bg-[#f0f7fc]/75 hover:border-[#3399cc]/45 transition-colors duration-200 space-y-4 shadow-2xs"
                         >
                           {/* Arm Header Badge */}
                           <div className="flex items-center justify-between pb-2 border-b border-gray-100">
@@ -4017,7 +4309,7 @@ export default function StructuralPage() {
                                   type="button"
                                   onClick={() => handleCopyArm(arm)}
                                   title="Copy"
-                                  className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer"
+                                  className="p-1.5 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
@@ -4026,14 +4318,19 @@ export default function StructuralPage() {
                                   onClick={() => handlePasteArm(armIdx)}
                                   disabled={!armClipboard}
                                   title="Paste"
-                                  className="p-1.5 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer disabled:opacity-40"
+                                  className={`p-1.5 border rounded transition-colors ${
+                                    armClipboard
+                                      ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                      : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
+                                  }`}
                                 >
                                   <FileText className="w-3.5 h-3.5" />
                                 </button>
+                                <div className="h-5 w-px mx-1.5 bg-gray-300/80" />
                                 <button
                                   type="button"
                                   onClick={() => handleResetArm(armIdx)}
-                                  className="px-3 py-1 border border-red-200 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                  className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                   title="Reset Arm"
                                 >
                                   Reset
@@ -4045,7 +4342,7 @@ export default function StructuralPage() {
                                       handleDeleteArm(armIdx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-300 rounded text-red-600 text-xs font-medium hover:bg-red-50 cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
                                   title="Delete Arm"
                                 >
                                   Delete Arm
@@ -4055,10 +4352,10 @@ export default function StructuralPage() {
                           </div>
 
                           {/* Arm Input Fields */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-11 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-[1.75fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr_0.8fr] gap-2.5">
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Arm Name"
                               >
                                 Arm Name{" "}
@@ -4077,10 +4374,11 @@ export default function StructuralPage() {
                                     e.target.value,
                                   )
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.name
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  armErr.name
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {armErr.name && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -4091,7 +4389,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Material"
                               >
                                 Material{" "}
@@ -4099,27 +4397,16 @@ export default function StructuralPage() {
                                   *
                                 </span>
                               </label>
-                              <select
+                              <FormSelect
                                 id={`arm-${arm.idArm || arm.id || armIdx + 1}-material`}
                                 value={arm.material || "STK400"}
-                                onChange={(e) =>
-                                  handleUpdateArmField(
-                                    armIdx,
-                                    "material",
-                                    e.target.value,
-                                  )
+                                onChange={(val) =>
+                                  handleUpdateArmField(armIdx, "material", val)
                                 }
-                                className={`w-full h-10 px-2 rounded-md border text-xs md:text-sm outline-none cursor-pointer transition-colors ${armErr.material
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
-                              >
-                                {MATERIAL_OPTIONS.map((m) => (
-                                  <option key={m.value} value={m.value}>
-                                    {m.label}
-                                  </option>
-                                ))}
-                              </select>
+                                options={MATERIAL_OPTIONS}
+                                hasError={!!armErr.material}
+                                className="h-10 !py-0 !rounded-md"
+                              />
                               {armErr.material && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
                                   *{armErr.material}
@@ -4129,7 +4416,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Diameter"
                               >
                                 Diameter{" "}
@@ -4150,12 +4437,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.diameter
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.diameter
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4168,7 +4456,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Thickness"
                               >
                                 Thickness{" "}
@@ -4189,12 +4477,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.thickness
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.thickness
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4207,7 +4496,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Length"
                               >
                                 Length{" "}
@@ -4227,12 +4516,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.length
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.length
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4245,7 +4535,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Exp.Length"
                               >
                                 Exp.Length{" "}
@@ -4265,12 +4555,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.expLength
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.expLength
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4283,7 +4574,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Height"
                               >
                                 Height{" "}
@@ -4303,12 +4594,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.zHeight || armErr.height
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.zHeight || armErr.height
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4321,7 +4613,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="H-Distance"
                               >
                                 H-Distance{" "}
@@ -4341,12 +4633,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.hDistance
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.hDistance
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   mm
                                 </span>
                               </div>
@@ -4359,7 +4652,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Fix Angle"
                               >
                                 Fix Angle{" "}
@@ -4379,12 +4672,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.fixAngle
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.fixAngle
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   deg
                                 </span>
                               </div>
@@ -4397,7 +4691,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="nnC"
                               >
                                 nnC{" "}
@@ -4417,10 +4711,11 @@ export default function StructuralPage() {
                                     e.target.value,
                                   )
                                 }
-                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.nnC
-                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                  }`}
+                                className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                  armErr.nnC
+                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                }`}
                               />
                               {armErr.nnC && (
                                 <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -4431,7 +4726,7 @@ export default function StructuralPage() {
 
                             <div>
                               <label
-                                className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Quantity"
                               >
                                 Quantity{" "}
@@ -4452,12 +4747,13 @@ export default function StructuralPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${armErr.quantity
-                                      ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                      : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                    }`}
+                                  className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                    armErr.quantity
+                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                  }`}
                                 />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                   pcs
                                 </span>
                               </div>
@@ -4471,14 +4767,16 @@ export default function StructuralPage() {
 
                           {/* Nested Sub-section: Arm Objects */}
                           <div className="mt-4 pt-4 border-t border-gray-100 bg-gray-50/50 p-3.5 rounded border border-gray-200/80">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
                               <div>
-                                <h4 className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
-                                  <span className="w-1 h-3 bg-blue-500 rounded-full inline-block" />
-                                  Arm Objects
+                                <h4 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                                  <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                                  {isStandard
+                                    ? "Arm Object Details"
+                                    : "Arm Objects"}
                                 </h4>
                                 {!isStandard && (
-                                  <p className="text-[11px] text-gray-500">
+                                  <p className="text-xs md:text-sm text-gray-500 mt-0.5">
                                     Configure up to 5 Arm Objects with their
                                     respective specifications.
                                   </p>
@@ -4486,42 +4784,27 @@ export default function StructuralPage() {
                               </div>
 
                               {!isStandard && (
-                                <div className="flex items-center gap-2">
-                                  <span className="px-2.5 py-0.5 rounded bg-white border border-gray-200 text-[11px] font-medium text-gray-700">
-                                    {(arm.armObjects || []).length} / 5 Objects
-                                  </span>
-
-                                  <div className="flex items-center gap-1.5">
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max="5"
-                                      value={quickAoCounts[armIdx] || ""}
-                                      onChange={(e) =>
-                                        setQuickAoCounts((p) => ({
-                                          ...p,
-                                          [armIdx]: e.target.value,
-                                        }))
-                                      }
-                                      placeholder="Number of objects"
-                                      className="w-36 px-2 py-0.5 text-xs border border-gray-300 rounded outline-none focus:border-gray-600 bg-white"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleQuickAoCountOk(armIdx)
-                                      }
-                                      className="px-2.5 py-0.5 text-xs font-medium border border-gray-300 rounded hover:bg-gray-100 text-gray-700 cursor-pointer"
-                                    >
-                                      OK
-                                    </button>
-                                  </div>
-                                </div>
+                                <QuickCountControl
+                                  count={(arm.armObjects || []).length}
+                                  min={0}
+                                  max={5}
+                                  label="Objects"
+                                  value={quickAoCounts[armIdx] || ""}
+                                  onChange={(val) =>
+                                    setQuickAoCounts((p) => ({
+                                      ...p,
+                                      [armIdx]: val,
+                                    }))
+                                  }
+                                  onConfirm={() => handleQuickAoCountOk(armIdx)}
+                                  placeholder="Number of objects"
+                                  inputWidthClass="w-44"
+                                />
                               )}
                             </div>
 
                             {!arm.armObjects || arm.armObjects.length === 0 ? (
-                              <div className="py-6 text-center text-xs text-gray-400 border border-gray-200 rounded bg-white select-none">
+                              <div className="py-6 text-center text-xs md:text-sm text-gray-400 border border-gray-200 rounded bg-white select-none">
                                 No Arm objects added yet
                               </div>
                             ) : (
@@ -4538,7 +4821,7 @@ export default function StructuralPage() {
                                   return (
                                     <div
                                       key={ao.idAo || aoIdx}
-                                      className="p-3.5 rounded border border-gray-200 bg-white space-y-3 shadow-2xs"
+                                      className="p-3.5 rounded border border-gray-200 bg-white hover:bg-[#eaf5fc]/85 hover:border-[#3399cc]/55 transition-colors duration-200 space-y-3 shadow-2xs"
                                     >
                                       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                                         <div className="flex items-center gap-2">
@@ -4548,26 +4831,23 @@ export default function StructuralPage() {
                                           <span className="text-xs font-semibold text-gray-900">
                                             Arm Object
                                           </span>
-                                          <span className="text-[10px] text-gray-500">
-                                            {ao.type === "directional"
-                                              ? "Directional"
-                                              : "Omni"}{" "}
-                                            Type
-                                          </span>
                                         </div>
 
                                         {/* Top-right card action for Standard Mode: Reset to default spec per Arm Object item */}
-                                        {isStandard && isAoModified(armIdx, ao, aoIdx) && (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleResetAo(armIdx, aoIdx)}
-                                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
-                                            title="Reset this arm object to default spec"
-                                          >
-                                            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-                                            <span>Reset to default spec</span>
-                                          </button>
-                                        )}
+                                        {isStandard &&
+                                          isAoModified(armIdx, ao, aoIdx) && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleResetAo(armIdx, aoIdx)
+                                              }
+                                              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors hover:underline"
+                                              title="Reset this arm object to default spec"
+                                            >
+                                              <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                                              <span>Reset to default spec</span>
+                                            </button>
+                                          )}
 
                                         {/* Top-right card actions: hanya ditampilkan pada mode Custom */}
                                         {!isStandard && (
@@ -4576,7 +4856,7 @@ export default function StructuralPage() {
                                               type="button"
                                               onClick={() => handleCopyAo(ao)}
                                               title="Copy"
-                                              className="p-1 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer"
+                                              className="p-1 border border-blue-100 bg-blue-50 hover:bg-blue-100 rounded text-blue-600 transition-colors cursor-pointer"
                                             >
                                               <Copy className="w-3 h-3" />
                                             </button>
@@ -4587,16 +4867,21 @@ export default function StructuralPage() {
                                               }
                                               disabled={!aoClipboard}
                                               title="Paste"
-                                              className="p-1 border border-gray-200 hover:border-gray-400 rounded text-gray-600 hover:text-gray-900 cursor-pointer disabled:opacity-40"
+                                              className={`p-1 border rounded transition-colors ${
+                                                aoClipboard
+                                                  ? "border-green-200/80 bg-green-50 text-green-600 hover:bg-green-100 cursor-pointer"
+                                                  : "border-gray-200 bg-gray-200/80 text-gray-400 cursor-not-allowed"
+                                              }`}
                                             >
                                               <FileText className="w-3 h-3" />
                                             </button>
+                                            <div className="h-4 w-px mx-1 bg-gray-300/80" />
                                             <button
                                               type="button"
                                               onClick={() =>
                                                 handleResetAo(armIdx, aoIdx)
                                               }
-                                              className="px-2.5 py-0.5 border border-red-200 rounded text-red-600 text-[11px] font-medium hover:bg-red-50 cursor-pointer"
+                                              className="px-2.5 py-0.5 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-[11px] font-medium transition-colors cursor-pointer"
                                               title="Reset Arm Object"
                                             >
                                               Reset
@@ -4604,11 +4889,16 @@ export default function StructuralPage() {
                                             <button
                                               type="button"
                                               onClick={() =>
-                                                requestDelete("Arm Object", () =>
-                                                  handleDeleteAo(armIdx, aoIdx),
+                                                requestDelete(
+                                                  "Arm Object",
+                                                  () =>
+                                                    handleDeleteAo(
+                                                      armIdx,
+                                                      aoIdx,
+                                                    ),
                                                 )
                                               }
-                                              className="px-2 py-0.5 border border-red-300 rounded text-red-600 text-[11px] font-medium hover:bg-red-50 cursor-pointer"
+                                              className="px-2 py-0.5 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-[11px] font-medium transition-colors cursor-pointer"
                                               title="Delete Arm Object"
                                             >
                                               Delete Object
@@ -4618,14 +4908,15 @@ export default function StructuralPage() {
                                       </div>
 
                                       <div
-                                        className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${ao.type === "directional"
-                                            ? "xl:grid-cols-8"
-                                            : "xl:grid-cols-7"
-                                          } gap-2.5`}
+                                        className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
+                                          ao.type === "directional"
+                                            ? "xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr_0.75fr]"
+                                            : "xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
+                                        } gap-2.5`}
                                       >
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="Object Name"
                                           >
                                             Object Name{" "}
@@ -4645,10 +4936,11 @@ export default function StructuralPage() {
                                                 e.target.value,
                                               )
                                             }
-                                            className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.name
-                                                ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                              }`}
+                                            className={`w-full h-10 px-3 md:px-4 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                              aoErr.name
+                                                ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                            }`}
                                           />
                                           {aoErr.name && (
                                             <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -4659,7 +4951,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="Object Type"
                                           >
                                             Object Type{" "}
@@ -4667,31 +4959,21 @@ export default function StructuralPage() {
                                               *
                                             </span>
                                           </label>
-                                          <select
+                                          <FormSelect
                                             id={`arm-${aoCompoundId}-type`}
                                             value={ao.type || "omni"}
-                                            onChange={(e) =>
+                                            onChange={(val) =>
                                               handleUpdateArmObjectField(
                                                 armIdx,
                                                 aoIdx,
                                                 "type",
-                                                e.target.value,
+                                                val,
                                               )
                                             }
-                                            className={`w-full h-10 px-2 rounded-md border text-xs md:text-sm outline-none cursor-pointer transition-colors ${aoErr.type
-                                                ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                              }`}
-                                          >
-                                            {OBJECT_TYPE_OPTIONS.map((opt) => (
-                                              <option
-                                                key={opt.value}
-                                                value={opt.value}
-                                              >
-                                                {opt.label}
-                                              </option>
-                                            ))}
-                                          </select>
+                                            options={OBJECT_TYPE_OPTIONS}
+                                            hasError={!!aoErr.type}
+                                            className="h-10 !py-0 !rounded-md"
+                                          />
                                           {aoErr.type && (
                                             <p className="text-[10px] text-red-500 mt-1 truncate">
                                               *{aoErr.type}
@@ -4701,7 +4983,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="Front Area"
                                           >
                                             Front Area{" "}
@@ -4723,12 +5005,13 @@ export default function StructuralPage() {
                                                   e.target.value,
                                                 )
                                               }
-                                              className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.frontArea
-                                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                  : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                                }`}
+                                              className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                                aoErr.frontArea
+                                                  ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                  : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                              }`}
                                             />
-                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                               m²
                                             </span>
                                           </div>
@@ -4743,7 +5026,7 @@ export default function StructuralPage() {
                                         {ao.type === "directional" && (
                                           <div>
                                             <label
-                                              className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                              className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                               title="Side Area"
                                             >
                                               Side Area{" "}
@@ -4765,12 +5048,13 @@ export default function StructuralPage() {
                                                     e.target.value,
                                                   )
                                                 }
-                                                className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.sideArea
-                                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                    : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                                  }`}
+                                                className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                                  aoErr.sideArea
+                                                    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                    : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                                }`}
                                               />
-                                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                                 m²
                                               </span>
                                             </div>
@@ -4784,7 +5068,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="Weight"
                                           >
                                             Weight{" "}
@@ -4806,12 +5090,13 @@ export default function StructuralPage() {
                                                   e.target.value,
                                                 )
                                               }
-                                              className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.weight
-                                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                  : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                                }`}
+                                              className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                                aoErr.weight
+                                                  ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                  : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                              }`}
                                             />
-                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                               kg
                                             </span>
                                           </div>
@@ -4824,7 +5109,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="H-Distance"
                                           >
                                             H-Distance{" "}
@@ -4845,12 +5130,13 @@ export default function StructuralPage() {
                                                   e.target.value,
                                                 )
                                               }
-                                              className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.hDistance
-                                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                  : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                                }`}
+                                              className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                                aoErr.hDistance
+                                                  ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                  : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                              }`}
                                             />
-                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                               mm
                                             </span>
                                           </div>
@@ -4863,7 +5149,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="nnC"
                                           >
                                             nnC{" "}
@@ -4884,10 +5170,11 @@ export default function StructuralPage() {
                                                 e.target.value,
                                               )
                                             }
-                                            className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.nnC
-                                                ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                              }`}
+                                            className={`w-full h-10 px-2.5 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                              aoErr.nnC
+                                                ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                            }`}
                                           />
                                           {aoErr.nnC && (
                                             <p className="text-[10px] text-red-500 mt-1 truncate">
@@ -4898,7 +5185,7 @@ export default function StructuralPage() {
 
                                         <div>
                                           <label
-                                            className="block text-xs font-medium text-gray-700 mb-1.5 truncate"
+                                            className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                             title="Quantity"
                                           >
                                             Quantity{" "}
@@ -4920,12 +5207,13 @@ export default function StructuralPage() {
                                                   e.target.value,
                                                 )
                                               }
-                                              className={`w-full h-10 pl-2.5 pr-8 rounded-md border text-xs md:text-sm outline-none transition-colors ${aoErr.quantity
-                                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                                                  : "border-gray-300 bg-white text-gray-900 focus:border-gray-800 focus:ring-1 focus:ring-gray-800"
-                                                }`}
+                                              className={`w-full h-10 pl-2.5 pr-9 rounded-md border text-xs md:text-sm outline-none transition-all ${
+                                                aoErr.quantity
+                                                  ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                                                  : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                                              }`}
                                             />
-                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[11px] font-medium pointer-events-none">
+                                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
                                               pcs
                                             </span>
                                           </div>
@@ -4948,7 +5236,7 @@ export default function StructuralPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleAddAo(armIdx)}
-                                  className="w-full mt-3 py-2 rounded border border-dashed border-gray-300 text-gray-700 font-medium text-xs hover:border-gray-400 hover:bg-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                  className="w-full mt-3 py-2 rounded border border-dashed border-[#3399cc]/70 bg-[#3399cc]/[0.05] text-[#2884b5] font-medium text-xs hover:bg-[#3399cc]/[0.12] hover:border-[#2884b5] hover:text-[#1f6f99] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                   <span>Add Object</span>
@@ -4966,36 +5254,57 @@ export default function StructuralPage() {
                   <button
                     type="button"
                     onClick={handleAddArm}
-                    className="w-full py-3 rounded border border-dashed border-blue-800 text-blue-900 font-medium text-xs md:text-sm hover:bg-blue-50/50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-3 rounded border border-dashed border-[#0d3b66] text-[#0d3b66] font-medium text-xs md:text-sm hover:bg-[#0d3b66]/[0.06] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Add Arm</span>
                   </button>
                 )}
               </div>
-            )}
+            </AccordionBody>
           </div>
         )}
       </div>
 
-      {/* ── ACTION BUTTON: Calculate Results (Above Results Table) ── */}
+      {/* ── ACTION BUTTON: Calculate / Recalculate Results (Above Results Table) ── */}
       <div className="mt-8 flex items-center justify-end gap-3 pt-[30px] border-t border-gray-200">
         <button
           type="button"
           onClick={handleCalculateClick}
-          disabled={calculation.loading}
-          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shadow-sm ${
+          disabled={calculation.loading || isCalculationUpToDate || isSavedToDb}
+          title={
+            isSavedToDb
+              ? "This calculation draft has been saved and locked."
+              : isCalculationUpToDate
+                ? "Calculation results are already up to date with the current inputs."
+                : needsRecalculate
+                  ? "Input values have changed. Click to recalculate results."
+                  : "Calculate structural results"
+          }
+          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
             calculation.loading
-              ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed"
-              : isReadyToReport
-                ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] cursor-pointer"
-                : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer"
+              ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+              : isSavedToDb || isCalculationUpToDate
+                ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
           }`}
         >
           {calculation.loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Calculating...</span>
+              <span>
+                {hasCalculationResults ? "Recalculating..." : "Calculating..."}
+              </span>
+            </>
+          ) : isSavedToDb ? (
+            <>
+              <Lock className="w-4 h-4" />
+              <span>Calculation Locked</span>
+            </>
+          ) : needsRecalculate ? (
+            <>
+              <RotateCcw className="w-4 h-4" />
+              <span>Recalculate Results</span>
             </>
           ) : (
             <>
@@ -5020,27 +5329,39 @@ export default function StructuralPage() {
           />
 
           {/* ── ACTION BUTTONS SECTION: Get Salesforce Data & Generate Report ── */}
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div
+            ref={salesforceActionRef}
+            id="get-salesforce-data-section"
+            className="flex flex-wrap items-center justify-end gap-3 scroll-mt-24"
+          >
             <button
               type="button"
               onClick={handleOpenProjectInfo}
-              className="px-5 py-2.5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+              className={`px-5 py-2.5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-all flex items-center gap-2 cursor-pointer ${
+                highlightSalesforceBtn
+                  ? "ring-2 !ring-[#3399cc] bg-[#e6f3fb] shadow-md"
+                  : ""
+              }`}
               title={
                 projectInfo
-                  ? `Linked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo} (click to edit)`
+                  ? isSavedToDb
+                    ? `Submitted & locked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo}`
+                    : `Linked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo} (click to view/edit)`
                   : "Get project data from Salesforce"
               }
             >
               {projectInfo ? (
                 <>
-                  <Check className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                  {isSavedToDb ? (
+                    <Lock className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                  ) : (
+                    <Check className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                  )}
                   <span>
                     Salesforce:{" "}
                     <span className="font-semibold">
                       {projectInfo.projectNo}
-                      {projectInfo.historyNo
-                        ? `-${projectInfo.historyNo}`
-                        : ""}
+                      {projectInfo.historyNo ? `-${projectInfo.historyNo}` : ""}
                     </span>
                   </span>
                 </>
@@ -5055,17 +5376,20 @@ export default function StructuralPage() {
             <button
               type="button"
               onClick={handleGenerateReport}
-              disabled={!isReadyToReport || report.isGeneratingReport}
+              disabled={report.isGeneratingReport || calculation.loading}
+              aria-disabled={!isReadyToReport}
               className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
                 isReadyToReport && !report.isGeneratingReport
                   ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
-                  : "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
+                  : report.isGeneratingReport || calculation.loading
+                    ? "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
+                    : "bg-gray-200 text-gray-500 border border-gray-300 hover:bg-gray-200/80 cursor-pointer"
               }`}
               title={
                 !calculation.isCalculated
-                  ? "Please calculate results first before generating report."
+                  ? "Please calculate results first before generating the report."
                   : calculation.isInputsChanged
-                    ? "Inputs changed. Please recalculate first."
+                    ? "Input values have changed. Please recalculate results first."
                     : "Generate Report"
               }
             >
@@ -5090,15 +5414,9 @@ export default function StructuralPage() {
               projectInfo={projectInfo}
               isFetching={isFetchingProject}
               fetchError={projectFetchError}
-              isSaving={isSavingProject}
               isSavedToDb={isSavedToDb}
-              isCalculationNG={isCalculationNG}
-              isReadyToReport={isReadyToReport}
-              isGeneratingReport={report.isGeneratingReport}
               onFetchProject={handleFetchProject}
               onChangeField={handleChangeProjectField}
-              onSaveProject={handleSaveProject}
-              onGenerateReport={handleGenerateReport}
               onClearProject={handleClearProject}
             />
           )}
@@ -5116,7 +5434,7 @@ export default function StructuralPage() {
 
       {/* Floating Prompt if manual SVG edit is preserved after new calculation */}
       {isSchematicBlocked && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-white border border-amber-300 rounded-xl shadow-xl p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-white border border-amber-300 rounded-md shadow-xl p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4">
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs text-gray-700">
@@ -5124,7 +5442,8 @@ export default function StructuralPage() {
                 Manual Edits Preserved
               </p>
               <p>
-                Previous manual SVG edits were kept. Would you like to overwrite them with the new calculation parameters?
+                Previous manual SVG edits were kept. Would you like to overwrite
+                them with the new calculation parameters?
               </p>
             </div>
           </div>
@@ -5179,11 +5498,103 @@ export default function StructuralPage() {
         }}
       />
 
+      {/* Confirm Reduce Modal */}
+      <ConfirmReduceModal
+        open={reduceConfirm.open}
+        itemName={reduceConfirm.itemName}
+        onClose={() =>
+          setReduceConfirm({ open: false, itemName: "", onConfirm: null })
+        }
+        onConfirm={() => {
+          if (reduceConfirm.onConfirm) {
+            reduceConfirm.onConfirm();
+          }
+          setReduceConfirm({ open: false, itemName: "", onConfirm: null });
+        }}
+      />
+
       {/* Toast Modal for feedback/notifications */}
       <ToastModal
         toast={calculation.toast}
         onClose={() => calculation.setToast(null)}
       />
+
+      {/* Calculation / Recalculation Required Modal when clicking Generate Report prematurely */}
+      {createPortal(
+        <AnimatePresence>
+          {showCalcRequiredModal && (
+            <div className="fixed inset-0 z-[1000] flex items-center justify-center px-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setShowCalcRequiredModal(false)}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm cursor-pointer"
+              />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="calc-required-modal-title"
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full max-w-[420px] bg-white rounded-md border border-slate-200/80 shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] p-6 sm:p-7"
+              >
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-14 h-14 mb-4 rounded-full bg-amber-50 border border-amber-200/80 flex items-center justify-center">
+                    <AlertCircle className="w-7 h-7 text-amber-500" />
+                  </div>
+                  <h3
+                    id="calc-required-modal-title"
+                    className="text-base sm:text-lg font-semibold text-slate-900 mb-2"
+                  >
+                    {needsRecalculate
+                      ? "Recalculation Required"
+                      : "Calculation Required"}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
+                    {needsRecalculate
+                      ? "Your input values have changed since the last calculation. Please recalculate the structural results before generating the report."
+                      : "Please calculate the structural results first before generating the report."}
+                  </p>
+                  <div className="flex items-center gap-3 w-full">
+                    <button
+                      type="button"
+                      onClick={() => setShowCalcRequiredModal(false)}
+                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCalcRequiredModal(false);
+                        handleCalculateClick();
+                      }}
+                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {needsRecalculate ? (
+                        <>
+                          <RotateCcw className="w-4 h-4" />
+                          <span>Recalculate Now</span>
+                        </>
+                      ) : (
+                        <>
+                          <Calculator className="w-4 h-4" />
+                          <span>Calculate Now</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

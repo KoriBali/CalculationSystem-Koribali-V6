@@ -72,10 +72,32 @@ export function useDirectObjectForm(projectType) {
 
     // Clear error untuk field yang baru diubah, berdasarkan DO id
     setDoErrors((prev) => {
-      if (!prev[idDo]) return prev;
-      const updatedDoErrors = { ...prev[idDo] };
-      Object.keys(updates).forEach((key) => delete updatedDoErrors[key]);
-      return { ...prev, [idDo]: updatedDoErrors };
+      const next = { ...prev };
+      let changed = false;
+      if (next[idDo]) {
+        const updatedDoErrors = { ...next[idDo] };
+        Object.keys(updates).forEach((key) => {
+          if (key in updatedDoErrors) {
+            delete updatedDoErrors[key];
+            changed = true;
+          }
+        });
+        next[idDo] = updatedDoErrors;
+      }
+      if ("name" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
   // Resets a specific DO's fields to empty and clears its errors

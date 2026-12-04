@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Search,
   Database,
@@ -7,14 +7,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Save,
-  ArrowRight,
   RotateCcw,
 } from "lucide-react";
-import {
-  USE_MOCK_SALESFORCE,
-  DEFAULT_MANAGEMENT_FIELDS,
-} from "../../../services/salesforceProjectService";
+import { DEFAULT_MANAGEMENT_FIELDS } from "../../../services/salesforceProjectService";
 import { DateInput } from "../../../../../shared/components/DateInput";
 
 const BRAND_OPTIONS = [
@@ -33,32 +28,27 @@ const BRAND_OPTIONS = [
 ];
 
 const INPUT_CLASS =
-  "w-full px-3 py-2 rounded border border-gray-300 text-xs md:text-sm outline-none focus:border-gray-700 bg-white transition-colors";
+  "w-full h-10 px-3 md:px-4 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 disabled:cursor-not-allowed";
 
-const LABEL_CLASS = "block text-xs font-medium text-gray-700 mb-1 sm:mb-1.5";
+const LABEL_CLASS = "block text-xs md:text-sm text-gray-700 mb-1.5";
 
 /**
  * ProjectInformationCard
- * Section Project Information di bawah Structural Schematic Preview.
- * - Pencarian wajib 2 input: Project No & History No (tarik data dari Salesforce via BE).
- * - Menampilkan field editable Project Information + pilihan Brand Type (YS / YP) dengan gambar logo.
- * - Region / Author / Responsible Department disembunyikan dengan nilai default A - S - G.
- * - Menyediakan aksi Generate Report.
+ * Section Salesforce Data di bawah Calculation Results.
+ * - Pencarian wajib 2 input: Project No & History No yang digabung menjadi
+ *   `ProjectNo-HistoryNo` (contoh: EPJ100001-01) dan dikirim ke GET /api/requests.
+ * - Menampilkan field Project Information + pilihan Brand Type (YS / YP).
+ * - Setelah disubmit dari halaman Report (`isSavedToDb = true`), seluruh form dan
+ *   pilihan project terkunci (read-only) agar draft tersimpan permanen di project yang dipilih.
  */
 export function ProjectInformationCard({
   sectionRef = null,
   projectInfo = null,
   isFetching = false,
   fetchError = "",
-  isSaving = false,
   isSavedToDb = false,
-  isCalculationNG = false,
-  isReadyToReport = false,
-  isGeneratingReport = false,
   onFetchProject,
   onChangeField,
-  onSaveProject,
-  onGenerateReport,
   onClearProject,
 }) {
   const formFieldsRef = useRef(null);
@@ -74,8 +64,25 @@ export function ProjectInformationCard({
     message: "",
   });
 
+  // Sinkronkan input pencarian saat projectInfo berubah (misal setelah reload session)
+  useEffect(() => {
+    if (projectInfo?.projectNo) {
+      setSearchProjectNo(projectInfo.projectNo);
+    }
+    if (projectInfo?.historyNo) {
+      setSearchHistoryNo(projectInfo.historyNo);
+    }
+  }, [projectInfo?.projectNo, projectInfo?.historyNo]);
+
+  const combinedPreview =
+    searchProjectNo.trim() && searchHistoryNo.trim()
+      ? `${searchProjectNo.trim()}-${searchHistoryNo.trim()}`
+      : "";
+
   const handleSubmitSearch = async (e) => {
     e.preventDefault();
+    if (isSavedToDb || isFetching) return;
+
     const pNo = searchProjectNo.trim();
     const hNo = searchHistoryNo.trim();
 
@@ -84,7 +91,7 @@ export function ProjectInformationCard({
         projectNo: !pNo,
         historyNo: !hNo,
         message:
-          "Both Project No. (PJNO) and History No. are required to get data from Salesforce.",
+          "Both Project No. (PJNO) and History No. are required to load data from Salesforce.",
       });
       return;
     }
@@ -106,6 +113,7 @@ export function ProjectInformationCard({
   };
 
   const handleReset = () => {
+    if (isSavedToDb) return;
     setSearchProjectNo("");
     setSearchHistoryNo("");
     setSearchValidationError({
@@ -116,60 +124,65 @@ export function ProjectInformationCard({
     onClearProject?.();
   };
 
+  const savedProjectLabel = projectInfo
+    ? `${projectInfo.projectNo}${projectInfo.historyNo ? `-${projectInfo.historyNo}` : ""}`
+    : "";
+
   return (
     <div
       ref={sectionRef}
       id="project-information-section"
       className="bg-white rounded border border-gray-300 overflow-visible shadow-xs scroll-mt-6"
     >
-      {/* ── Card Header (Matches Calculation Results & Schematic Preview header) ── */}
+      {/* ── Card Header ── */}
       <div className="px-6 py-4 hp:px-4 hp:py-3 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200">
         <div className="flex items-center gap-3 hp:gap-2">
-          <div className="bg-gray-100 p-2 hp:p-1.5 rounded shrink-0 border border-gray-200">
-            <Database className="w-5 h-5 text-gray-800" />
+          <div className="bg-blue-50 p-2 hp:p-1.5 rounded shrink-0 border border-blue-200">
+            <Database className="w-5 h-5 text-blue-600" />
           </div>
           <div>
             <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
               Salesforce Data
             </h2>
-            <p className="text-gray-500 text-xs font-normal hp:hidden">
-              Search and load data from Salesforce using Project No. (PJNO) and
-              History No.
+            <p className="text-gray-500 text-sm hp:text-xs font-normal hp:hidden">
+              Search and link a Salesforce request by Project No. and History
+              No.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Temporarily hidden until Save to Database endpoint is ready:
-          {projectInfo && isSavedToDb && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Saved to Database</span>
-            </span>
-          )}
-          {projectInfo && !isSavedToDb && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              <span>Not Saved Yet</span>
-            </span>
-          )}
-          */}
-          {projectInfo && (
+        {projectInfo && !isSavedToDb && (
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-2 rounded text-xs md:text-sm font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 border border-red-300 shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+              className="px-4 py-1.5 rounded text-xs md:text-sm font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 border border-red-300 shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
               title="Clear linked project information"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
               <span>Clear Data</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ── Card Body ── */}
       <div className="p-4 sm:p-6 space-y-6">
-        {/* ── STEP 1: Filter Search (2 Mandatory Inputs: Project No & History No) ── */}
+        {/* ── Saved & Locked Banner ── */}
+        {projectInfo && isSavedToDb && (
+          <div className="px-4 py-3 rounded border border-emerald-200 bg-emerald-50/70 text-emerald-800 text-xs md:text-sm flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold">
+                Draft saved to project {savedProjectLabel}.
+              </span>{" "}
+              This calculation draft and linked project information are now
+              locked and can no longer be edited.
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 1: Filter Search (Project No & History No -> combined ProjectNo-HistoryNo) ── */}
         <form
           onSubmit={handleSubmitSearch}
           className="p-4 rounded border border-gray-200 bg-gray-50/70 space-y-3"
@@ -183,6 +196,7 @@ export function ProjectInformationCard({
               </label>
               <input
                 type="text"
+                disabled={isSavedToDb || isFetching}
                 value={searchProjectNo}
                 onChange={(e) => {
                   setSearchProjectNo(e.target.value);
@@ -194,10 +208,10 @@ export function ProjectInformationCard({
                     }));
                   }
                 }}
-                placeholder="e.g. B260027"
+                placeholder="e.g. EPJ100001"
                 className={`${INPUT_CLASS} ${
                   searchValidationError.projectNo
-                    ? "border-red-500 focus:border-red-600"
+                    ? "!border-red-500 !bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                     : ""
                 }`}
               />
@@ -211,6 +225,7 @@ export function ProjectInformationCard({
               </label>
               <input
                 type="text"
+                disabled={isSavedToDb || isFetching}
                 value={searchHistoryNo}
                 onChange={(e) => {
                   setSearchHistoryNo(e.target.value);
@@ -222,20 +237,20 @@ export function ProjectInformationCard({
                     }));
                   }
                 }}
-                placeholder="e.g. 001"
+                placeholder="e.g. 01"
                 className={`${INPUT_CLASS} ${
                   searchValidationError.historyNo
-                    ? "border-red-500 focus:border-red-600"
+                    ? "!border-red-500 !bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                     : ""
                 }`}
               />
             </div>
 
-            {/* Get from Salesforce Button */}
+            {/* Load Salesforce Data Button */}
             <button
               type="submit"
-              disabled={isFetching}
-              className="h-[38px] px-5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+              disabled={isFetching || isSavedToDb}
+              className="h-10 px-5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isFetching ? (
                 <>
@@ -251,20 +266,12 @@ export function ProjectInformationCard({
             </button>
           </div>
 
-          {/* Mock hint (hanya tampil selama mode cangkang / mock aktif) */}
-          {USE_MOCK_SALESFORCE && (
-            <p className="text-[12px] text-gray-500">
-              Preview mode (dummy data): try{" "}
-              <span className="font-mono font-medium text-gray-700">
-                B260027
-              </span>{" "}
-              / <span className="font-mono font-medium text-gray-700">001</span>{" "}
-              (YS) or{" "}
-              <span className="font-mono font-medium text-gray-700">
-                B260028
-              </span>{" "}
-              / <span className="font-mono font-medium text-gray-700">002</span>{" "}
-              (YP).
+          {combinedPreview && !isSavedToDb && (
+            <p className="text-xs text-gray-500">
+              Search query:{" "}
+              <span className="font-mono font-medium text-[#0d3b66]">
+                {combinedPreview}
+              </span>
             </p>
           )}
 
@@ -285,7 +292,7 @@ export function ProjectInformationCard({
           )}
         </form>
 
-        {/* ── STEP 2: Editable Project Information Form (Single Clean Panel, No Sub-Groups) ── */}
+        {/* ── STEP 2: Project Information Details & Save Action ── */}
         {projectInfo && (
           <div ref={formFieldsRef} className="space-y-4 scroll-mt-20">
             {/* Hidden Management Fields (Default: A - S - G) */}
@@ -314,6 +321,7 @@ export function ProjectInformationCard({
                 <div>
                   <label className={LABEL_CLASS}>Received Date</label>
                   <DateInput
+                    disabled={isSavedToDb}
                     value={
                       projectInfo.receivedDate ?? projectInfo.requestDate ?? ""
                     }
@@ -325,6 +333,8 @@ export function ProjectInformationCard({
                   <label className={LABEL_CLASS}>Request Subject</label>
                   <input
                     type="text"
+                    disabled={isSavedToDb}
+                    readOnly={isSavedToDb}
                     value={projectInfo.projectName || ""}
                     onChange={(e) =>
                       onChangeField?.("projectName", e.target.value)
@@ -336,6 +346,8 @@ export function ProjectInformationCard({
                   <label className={LABEL_CLASS}>Person in Charge</label>
                   <input
                     type="text"
+                    disabled={isSavedToDb}
+                    readOnly={isSavedToDb}
                     value={projectInfo.personInCharge || ""}
                     onChange={(e) =>
                       onChangeField?.("personInCharge", e.target.value)
@@ -361,11 +373,19 @@ export function ProjectInformationCard({
                       <button
                         key={brand.id}
                         type="button"
-                        onClick={() => onChangeField?.("brandType", brand.id)}
-                        className={`w-full text-left p-4 rounded border transition-colors cursor-pointer flex flex-col gap-3 ${
-                          isSelected
-                            ? "border-blue-500 bg-blue-50/60 text-blue-900"
-                            : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white"
+                        disabled={isSavedToDb}
+                        aria-disabled={isSavedToDb}
+                        onClick={() =>
+                          !isSavedToDb && onChangeField?.("brandType", brand.id)
+                        }
+                        className={`w-full text-left p-4 rounded border transition-colors flex flex-col gap-3 ${
+                          isSavedToDb
+                            ? isSelected
+                              ? "border-gray-300 bg-gray-100 text-gray-700 cursor-not-allowed select-none"
+                              : "border-gray-200 bg-gray-100/60 text-gray-400 opacity-60 cursor-not-allowed select-none"
+                            : isSelected
+                              ? "border-blue-500 bg-blue-50/60 text-blue-900 cursor-pointer"
+                              : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
                         }`}
                       >
                         <div className="flex items-center justify-between w-full">
@@ -373,16 +393,28 @@ export function ProjectInformationCard({
                             {brand.label}
                           </span>
                           {isSelected ? (
-                            <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
+                            <CheckCircle
+                              className={`w-4 h-4 shrink-0 ${
+                                isSavedToDb ? "text-gray-500" : "text-blue-500"
+                              }`}
+                            />
                           ) : (
                             <Circle className="w-4 h-4 text-gray-300 shrink-0" />
                           )}
                         </div>
-                        <div className="w-full h-14 px-3 py-2 rounded border border-gray-200 bg-white flex items-center justify-center">
+                        <div
+                          className={`w-full h-14 px-3 py-2 rounded border border-gray-200 flex items-center justify-center ${
+                            isSavedToDb ? "bg-gray-50" : "bg-white"
+                          }`}
+                        >
                           <img
                             src={brand.logoSrc}
                             alt={brand.logoAlt}
-                            className="max-h-full max-w-full object-contain"
+                            className={`max-h-full max-w-full object-contain ${
+                              isSavedToDb && !isSelected
+                                ? "grayscale opacity-65"
+                                : ""
+                            }`}
                           />
                         </div>
                       </button>

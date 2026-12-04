@@ -89,7 +89,7 @@ export function CoverFieldEditModal({
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="w-full max-w-md bg-white border border-gray-300 rounded-lg shadow-xl overflow-visible">
+      <div className="w-full max-w-md bg-white border border-gray-300 rounded-md shadow-xl overflow-visible">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
           <div className="flex items-center gap-2">

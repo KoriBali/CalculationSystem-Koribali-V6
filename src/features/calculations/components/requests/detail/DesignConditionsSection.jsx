@@ -16,9 +16,10 @@ import {
 
 const inputStyle = (hasError = false) =>
   `w-full px-3 xl:px-4 py-2 lg:py-2.5 rounded-lg hp:rounded-md outline-none transition-all text-xs md:text-sm border
-  ${hasError
-    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200"
-    : "border-gray-300 bg-white focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+  ${
+    hasError
+      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200"
+      : "border-gray-300 bg-white focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
 
 // Renders a red error message below an invalid field (matching Gambar 3)
@@ -45,7 +46,8 @@ export const DesignConditionsSection = forwardRef(
     // Only freshly created projects that haven't been confirmed yet start in edit mode (Gambar 1).
     // A project's design conditions are saved ONLY if explicitly confirmed by user or server
     const isSaved = Boolean(
-      request.designConditions?.isSaved || request.designConditions?.isSavedOnServer
+      request.designConditions?.isSaved ||
+      request.designConditions?.isSavedOnServer,
     );
 
     const [isEditing, setIsEditing] = useState(!isSaved);
@@ -54,8 +56,12 @@ export const DesignConditionsSection = forwardRef(
 
     // Standard options for this request's project pole type (normalized to prevent empty list)
     const resolvedProjectType = useMemo(() => {
-      const pt = String(request.projectType || "").toLowerCase().trim().replace(/_/g, "-");
-      if (pt.includes("disaster") || pt.includes("acemast")) return "disaster-prevention-project";
+      const pt = String(request.projectType || "")
+        .toLowerCase()
+        .trim()
+        .replace(/_/g, "-");
+      if (pt.includes("disaster") || pt.includes("acemast"))
+        return "disaster-prevention-project";
       if (pt.includes("sign")) return "signboard-project";
       if (pt.includes("multi")) return "multi-purpose-project";
       if (pt.includes("light")) return "lighting-project";
@@ -100,20 +106,26 @@ export const DesignConditionsSection = forwardRef(
     const isJilStd = (s) =>
       Boolean(
         s &&
-          (s === "jil" ||
-            s === "old_jil" ||
-            s === "old_lighting_pole" ||
-            s === "old_lighting" ||
-            s === "lighting_pole" ||
-            s === "new_jil" ||
-            String(s).toLowerCase().includes("jil") ||
-            String(s).toLowerCase().includes("lighting"))
+        (s === "jil" ||
+          s === "old_jil" ||
+          s === "old_lighting_pole" ||
+          s === "old_lighting" ||
+          s === "lighting_pole" ||
+          s === "new_jil" ||
+          String(s).toLowerCase().includes("jil") ||
+          String(s).toLowerCase().includes("lighting")),
       );
 
     // Reference values from cover information (original request input, kept immutable as reference)
-    const rawCoverStandard = isUuid(request.fields?.standard) ? "" : request.fields?.standard;
-    const hasCoverStandard = Boolean(rawCoverStandard && String(rawCoverStandard).trim());
-    const matchedCoverOption = hasCoverStandard ? findStandardOption(rawCoverStandard) : null;
+    const rawCoverStandard = isUuid(request.fields?.standard)
+      ? ""
+      : request.fields?.standard;
+    const hasCoverStandard = Boolean(
+      rawCoverStandard && String(rawCoverStandard).trim(),
+    );
+    const matchedCoverOption = hasCoverStandard
+      ? findStandardOption(rawCoverStandard)
+      : null;
     const coverStandardCode = matchedCoverOption?.value || "";
 
     const rawCoverWindSpeed = request.fields?.windSpeed;
@@ -147,25 +159,19 @@ export const DesignConditionsSection = forwardRef(
     const rawSavedStandard = request.designConditions?.standard;
     const matchedSaved = findStandardOption(rawSavedStandard);
     const currentStandard = isSaved
-      ? (matchedSaved?.value || resolveDesignStandardCode(rawSavedStandard) || "")
+      ? matchedSaved?.value || resolveDesignStandardCode(rawSavedStandard) || ""
       : "";
     const currentAirDensity = isSaved
-      ? (request.designConditions?.airDensity || "")
+      ? request.designConditions?.airDensity || ""
       : "";
     const currentWindSpeed = isSaved
-      ? (request.designConditions?.windSpeed || "")
-      : (coverWindSpeed || "");
+      ? request.designConditions?.windSpeed || ""
+      : coverWindSpeed || "";
 
     // Form states in edit mode - only wind speed starts with cover reference as default if unsaved
-    const [standard, setStandard] = useState(
-      currentStandard || ""
-    );
-    const [airDensity, setAirDensity] = useState(
-      currentAirDensity || ""
-    );
-    const [windSpeed, setWindSpeed] = useState(
-      currentWindSpeed || ""
-    );
+    const [standard, setStandard] = useState(currentStandard || "");
+    const [airDensity, setAirDensity] = useState(currentAirDensity || "");
+    const [windSpeed, setWindSpeed] = useState(currentWindSpeed || "");
 
     // Adjust state during render if request id or saved status changes
     // CRITICAL: Do NOT wipe in-progress user inputs on background re-renders when isSaved is false!
@@ -174,10 +180,7 @@ export const DesignConditionsSection = forwardRef(
       saved: isSaved,
     });
 
-    if (
-      prevReqData.id !== request.id ||
-      prevReqData.saved !== isSaved
-    ) {
+    if (prevReqData.id !== request.id || prevReqData.saved !== isSaved) {
       setPrevReqData({
         id: request.id,
         saved: isSaved,
@@ -186,24 +189,24 @@ export const DesignConditionsSection = forwardRef(
         setIsEditing(true);
       }
       const nextStd = isSaved
-        ? (findStandardOption(request.designConditions?.standard)?.value ||
-           resolveDesignStandardCode(request.designConditions?.standard) || "")
+        ? findStandardOption(request.designConditions?.standard)?.value ||
+          resolveDesignStandardCode(request.designConditions?.standard) ||
+          ""
         : "";
       const nextWind = isSaved
-        ? (request.designConditions?.windSpeed || "")
-        : (coverWindSpeed || "");
-      const nextAir = isSaved
-        ? (request.designConditions?.airDensity || "")
-        : "";
+        ? request.designConditions?.windSpeed || ""
+        : coverWindSpeed || "";
+      const nextAir = isSaved ? request.designConditions?.airDensity || "" : "";
       setStandard(nextStd);
       setWindSpeed(nextWind);
       setAirDensity(nextAir);
     }
 
     // When conditions are already saved, sync with external updates when not actively editing
-    const savedCondKey = isSaved && !isEditing
-      ? `${request.designConditions?.standard}_${request.designConditions?.windSpeed}_${request.designConditions?.airDensity}`
-      : "";
+    const savedCondKey =
+      isSaved && !isEditing
+        ? `${request.designConditions?.standard}_${request.designConditions?.windSpeed}_${request.designConditions?.airDensity}`
+        : "";
     const [prevSavedKey, setPrevSavedKey] = useState(savedCondKey);
 
     if (isSaved && !isEditing && savedCondKey !== prevSavedKey) {
@@ -385,7 +388,8 @@ export const DesignConditionsSection = forwardRef(
             {/* Top Bar inside SectionCard */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-gray-100">
               <p className="text-[14px] text-gray-500">
-                Structural criteria applied across all calculation cases in this project.
+                Structural criteria applied across all calculation cases in this
+                project.
               </p>
 
               {/* Slightly enlarged Edit button */}
@@ -408,8 +412,8 @@ export const DesignConditionsSection = forwardRef(
                 <span className="text-xs font-medium text-gray-500">
                   Design Standard
                 </span>
-                <div className="mt-1">
-                  <span className="text-sm font-medium text-gray-800 break-words">
+                <div className="mt-0.5">
+                  <span className="text-xs md:text-sm font-medium text-gray-800 break-words">
                     {standardLabel || "—"}
                   </span>
                 </div>
@@ -461,7 +465,8 @@ export const DesignConditionsSection = forwardRef(
           <form onSubmit={handleSave} className="space-y-3">
             <div className="pb-2.5 border-b border-gray-100 flex items-center justify-between">
               <p className="text-[14px] text-gray-500">
-                Structural criteria applied across all calculation cases in this project.
+                Structural criteria applied across all calculation cases in this
+                project.
               </p>
             </div>
 
@@ -476,7 +481,8 @@ export const DesignConditionsSection = forwardRef(
                         Values are prefilled from Cover Information.{" "}
                       </span>
                       <span className="text-slate-600">
-                        You can adjust any field directly below if needed, or click{" "}
+                        You can adjust any field directly below if needed, or
+                        click{" "}
                         <strong className="font-semibold text-[#0d3b66]">
                           Save Design Conditions
                         </strong>{" "}
@@ -489,7 +495,8 @@ export const DesignConditionsSection = forwardRef(
                         No design criteria specified in Cover Information.{" "}
                       </span>
                       <span className="text-slate-600">
-                        Please specify Design Standard, Wind Speed, and Air Density below, then click{" "}
+                        Please specify Design Standard, Wind Speed, and Air
+                        Density below, then click{" "}
                         <strong className="font-semibold text-[#0d3b66]">
                           Save Design Conditions
                         </strong>{" "}
@@ -505,7 +512,8 @@ export const DesignConditionsSection = forwardRef(
               {/* 1. Field: Design standard */}
               <div>
                 <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
-                  Design Standard <span className="text-red-500 font-normal">*</span>
+                  Design Standard{" "}
+                  <span className="text-red-500 font-normal">*</span>
                 </label>
                 <FormSelect
                   id="designStandard"
@@ -521,7 +529,8 @@ export const DesignConditionsSection = forwardRef(
               {/* 2. Field: Wind speed (Required) */}
               <div>
                 <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
-                  Design Wind Speed <span className="text-red-500 font-normal">*</span>
+                  Design Wind Speed{" "}
+                  <span className="text-red-500 font-normal">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -545,7 +554,8 @@ export const DesignConditionsSection = forwardRef(
               {/* 3. Field: Air density (Required) */}
               <div>
                 <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
-                  Air Density <span className="text-red-500 font-normal">*</span>
+                  Air Density{" "}
+                  <span className="text-red-500 font-normal">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -597,9 +607,7 @@ export const DesignConditionsSection = forwardRef(
                   </>
                 ) : (
                   <span>
-                    {isSaved
-                      ? "Save changes"
-                      : "Save Design Conditions"}
+                    {isSaved ? "Save changes" : "Save Design Conditions"}
                   </span>
                 )}
               </button>

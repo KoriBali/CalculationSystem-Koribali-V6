@@ -206,7 +206,7 @@ export function ProfileDropdown({ userData, onLogout }) {
             {/* ─── MENU ITEMS ────────────────────── */}
             <div className="flex flex-col">
 
-              {/* Account Settings */}
+              {/* Temporarily hidden: Account Settings
               <button
                 type="button"
                 role="menuitem"
@@ -237,6 +237,7 @@ export function ProfileDropdown({ userData, onLogout }) {
                   Account Settings
                 </span>
               </button>
+              */}
 
               {/* Logout */}
               <button
@@ -251,12 +252,11 @@ export function ProfileDropdown({ userData, onLogout }) {
                   flex items-center
                   gap-3
                   px-4 py-2.5
-                  mt-1
-                  border-t border-slate-100
                   text-left
                   text-red-600
                   hover:bg-red-50
                   transition-colors
+                  cursor-pointer
                   group
                 "
               >

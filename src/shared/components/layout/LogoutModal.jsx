@@ -21,7 +21,7 @@ export function LogoutModal({ open, onClose, onConfirm, loading = false }) {
             initial={{ scale: 0.9, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="relative bg-white rounded-xl sm:rounded-2xl p-4 sm:p-8 shadow-xl w-full max-w-xs sm:max-w-md border border-gray-200"
+            className="relative bg-white rounded-md p-4 sm:p-8 shadow-xl w-full max-w-xs sm:max-w-md border border-gray-200"
           >
             <div className="flex flex-col items-center text-center">
               {/* Warning icon */}
@@ -45,7 +45,7 @@ export function LogoutModal({ open, onClose, onConfirm, loading = false }) {
                 <button
                   onClick={onClose}
                   disabled={loading}
-                  className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded-md sm:rounded-lg hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -54,7 +54,7 @@ export function LogoutModal({ open, onClose, onConfirm, loading = false }) {
                 <button
                   onClick={onConfirm}
                   disabled={loading}
-                  className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-red-500 text-white rounded-md sm:rounded-lg hover:bg-red-600 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-red-500 text-white rounded hover:bg-red-600 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {loading && <Loader2 size={14} className="animate-spin" />}
                   {loading ? "Logging out..." : "Logout"}

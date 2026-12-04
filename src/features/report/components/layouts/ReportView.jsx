@@ -5,7 +5,9 @@ import React, {
   useMemo,
   useCallback,
 } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 
 import LightingPoleReport from "../templates/lighting-pole/LightingPoleReport";
 
@@ -20,6 +22,9 @@ import {
   SendHorizontal,
   Save,
   CheckCircle2,
+  Database,
+  Loader2,
+  ArrowRight,
 } from "lucide-react";
 import { EmptyReport } from "../../../../assets/icon";
 import { ConfirmSaveDatabaseModal } from "../../../calculations/components/modals/ConfirmSaveDatabaseModal";
@@ -84,6 +89,8 @@ import {
 import { ReportLoadingModal } from "../modals/ReportLoadingModal";
 import { ReportErrorModal } from "../modals/ReportErrorModal";
 import { CoverFieldEditModal } from "../modals/CoverFieldEditModal";
+import { saveProjectCalculationToDb } from "../../../calculations/services/salesforceProjectService";
+import { forgetProjectToolsPath } from "../../../calculations/utils/requestsLastPath";
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
 
@@ -1071,8 +1078,8 @@ export function ReportView() {
         brandType: pick("brandType", "ys"),
         isSavedToDb: Boolean(
           editedCover?.isSavedToDb ??
-            sessionCover?.isSavedToDb ??
-            reportData?.cover?.isSavedToDb,
+          sessionCover?.isSavedToDb ??
+          reportData?.cover?.isSavedToDb,
         ),
       };
     }
@@ -1128,6 +1135,41 @@ export function ReportView() {
   const [hasReport, setHasReport] = useState(true);
   const [toast, setToast] = useState(null);
 
+  // ── Project Tools: Salesforce Project Submit State ──
+  const [salesforceProjectInfo, setSalesforceProjectInfo] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(`${projectType}_salesforceProjectInfo`);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isProjectSubmitted, setIsProjectSubmitted] = useState(() => {
+    try {
+      return (
+        sessionStorage.getItem(`${projectType}_salesforceProjectSaved`) ===
+        "true"
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [isSubmittingProject, setIsSubmittingProject] = useState(false);
+  const [showSalesforceRequiredModal, setShowSalesforceRequiredModal] =
+    useState(false);
+  const [showSubmitProjectModal, setShowSubmitProjectModal] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(`${projectType}_salesforceProjectInfo`);
+      setSalesforceProjectInfo(raw ? JSON.parse(raw) : null);
+      setIsProjectSubmitted(
+        sessionStorage.getItem(`${projectType}_salesforceProjectSaved`) ===
+          "true",
+      );
+    } catch {}
+  }, [projectType]);
+
   // ── Handlers ──
 
   const handleSaveCover = (updatedCover) => {
@@ -1181,7 +1223,7 @@ export function ReportView() {
   };
 
   const handleSaveSingleCoverField = (field, rawVal) => {
-    const val = typeof rawVal === "string" ? rawVal.trim() : rawVal ?? "";
+    const val = typeof rawVal === "string" ? rawVal.trim() : (rawVal ?? "");
     const nextCover = { ...cover };
 
     if (field === "calculationNumber") {
@@ -1283,6 +1325,178 @@ export function ReportView() {
       clearActiveDraftId(projectType);
       navigate("/projects");
     }, 1200);
+  };
+
+  // ── Project Tools: Submit to Project Handlers ──
+  const salesforceProjectLabel = salesforceProjectInfo?.projectNo
+    ? `${salesforceProjectInfo.projectNo}${salesforceProjectInfo.historyNo ? `-${salesforceProjectInfo.historyNo}` : ""}`
+    : "";
+
+  const handleClickSubmitProject = () => {
+    if (isProjectSubmitted || isSubmittingProject) return;
+    let latestInfo = salesforceProjectInfo;
+    try {
+      const raw = sessionStorage.getItem(`${projectType}_salesforceProjectInfo`);
+      if (raw) {
+        latestInfo = JSON.parse(raw);
+        setSalesforceProjectInfo(latestInfo);
+      }
+    } catch {}
+
+    if (!latestInfo?.requestId) {
+      setShowSalesforceRequiredModal(true);
+      return;
+    }
+    setShowSubmitProjectModal(true);
+  };
+
+  const handleGoToSalesforceData = () => {
+    setShowSalesforceRequiredModal(false);
+    navigate("/project-tools/structural", {
+      state: { focusSalesforce: true },
+    });
+  };
+
+  const handleConfirmSubmitProject = async () => {
+    if (isProjectSubmitted || isSubmittingProject) return;
+    let latestInfo = salesforceProjectInfo;
+    try {
+      const raw = sessionStorage.getItem(`${projectType}_salesforceProjectInfo`);
+      if (raw) latestInfo = JSON.parse(raw);
+    } catch {}
+
+    if (!latestInfo?.requestId) {
+      setShowSubmitProjectModal(false);
+      setShowSalesforceRequiredModal(true);
+      return;
+    }
+
+    const readSessionJson = (key, fallback) => {
+      try {
+        const raw = sessionStorage.getItem(`${projectType}_${key}`);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+
+    setIsSubmittingProject(true);
+    try {
+      const rawCondition = readSessionJson("condition", condition);
+      const rawPoleConfig = readSessionJson("poleConfig", livePoleConfig);
+      const rawPoles = readSessionJson("poles", livePoles);
+      const rawDirectObjects = readSessionJson(
+        "directObjects",
+        liveDirectObjects,
+      );
+      const rawOverheadWires = readSessionJson(
+        "overheadWires",
+        liveOverheadWires,
+      );
+      const rawArms = readSessionJson("arms", liveArms);
+      const rawTaperPoleStandard = readSessionJson(
+        "taperPoleStandard",
+        taperPoleStandard,
+      );
+      const rawStraightPoleStandard = readSessionJson(
+        "straightPoleStandard",
+        reportData?.straightPoleStandard || null,
+      );
+
+      await saveProjectCalculationToDb({
+        projectInfo: latestInfo,
+        condition: rawCondition,
+        poleConfig: rawPoleConfig,
+        poles: rawPoles,
+        directObjects: rawDirectObjects,
+        overheadWires: rawOverheadWires,
+        arms: rawArms,
+        taperPoleStandard: rawTaperPoleStandard,
+        straightPoleStandard: rawStraightPoleStandard,
+      });
+
+      setIsProjectSubmitted(true);
+      setShowSubmitProjectModal(false);
+
+      // Bersihkan seluruh sesi Project Tools agar kembali fresh/blank seperti dari awal
+      const prefixes = Array.from(new Set([projectType, "lighting-project"]));
+      const extraKeys = [
+        "projectToolsSelection",
+        "taperPoleStandard",
+        "straightPoleStandard",
+        "poleTypeStandard",
+        "standardPreset",
+        "condition",
+        "poleConfig",
+        "poles",
+        "directObjects",
+        "overheadWires",
+        "arms",
+        "results",
+        "displayResult",
+        "resultsDo",
+        "resultsArm",
+        "resultsOhw",
+        "showResults",
+        "calculatedInputsFingerprint",
+        "calc_snapshot",
+        "reportSnapshot",
+        "report",
+        "hasReport",
+        "cover",
+        "schematic_data",
+        "salesforceProjectInfo",
+        "salesforceProjectSaved",
+        "latest_run_id",
+        "foundation_step_choice",
+        "isCalculatedPole",
+        "isCalculatedOp",
+        "isCalculatedBp",
+        "isCalculatedFd",
+      ];
+      try {
+        prefixes.forEach((prefix) => {
+          clearCalculationSession(prefix);
+          extraKeys.forEach((key) =>
+            sessionStorage.removeItem(`${prefix}_${key}`),
+          );
+        });
+        forgetProjectToolsPath();
+      } catch {}
+
+      const label = `${latestInfo.projectNo}${latestInfo.historyNo ? `-${latestInfo.historyNo}` : ""}`;
+      navigate("/project-tools", {
+        replace: true,
+        state: {
+          submittedToast: {
+            message: `Calculation has been submitted to project ${label}.`,
+            type: "success",
+          },
+        },
+      });
+    } catch (err) {
+      setShowSubmitProjectModal(false);
+      const detail = err?.response?.data?.detail;
+      const errMsg =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail
+                .map(
+                  (d) =>
+                    `${d?.loc ? d.loc.filter((p) => p !== "body").join(".") : "Field"}: ${d?.msg || "invalid"}`,
+                )
+                .join("\n")
+            : err?.response?.data?.message ||
+              err?.message ||
+              "Failed to submit project calculation.";
+      setToast({
+        message: errMsg,
+        type: "error",
+      });
+    } finally {
+      setIsSubmittingProject(false);
+    }
   };
 
   const poleTypeStandard = useMemo(() => {
@@ -1495,16 +1709,16 @@ export function ReportView() {
 
   const isMatchingSchematic = Boolean(
     schematicData?.standardId &&
-      schematicParams?.standardId &&
-      schematicData.standardId === schematicParams.standardId,
+    schematicParams?.standardId &&
+    schematicData.standardId === schematicParams.standardId,
   );
 
   // Bila parameter input berubah (mis. tambah OHW / ubah pole / arm) sehingga standardId belum cocok
   // dengan SVG cache sebelumnya, langsung tandai loading sejak frame pertama (termasuk saat iframe masih boot)
   const isSchematicStale = Boolean(
     schematicParams?.isSupported &&
-      schematicParams?.standardId &&
-      !isMatchingSchematic,
+    schematicParams?.standardId &&
+    !isMatchingSchematic,
   );
 
   const isReportSchematicLoading = Boolean(
@@ -1572,9 +1786,10 @@ export function ReportView() {
       schematicUnsupportedReason: schematicParams?.unsupportedReason ?? null,
       onEditSchematic: handleEditSchematic,
       onRegenerateSchematic: handleRegenerateSchematic,
-      onEditCoverField: !isReadOnly
-        ? (field) => setEditingCoverField(field)
-        : null,
+      onEditCoverField:
+        !isReadOnly && !(isProjectTools && isProjectSubmitted)
+          ? (field) => setEditingCoverField(field)
+          : null,
     };
 
     return (
@@ -1652,7 +1867,7 @@ export function ReportView() {
               {isProjectTools ? (
                 <button
                   onClick={onBackCalculation}
-                  className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                  className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                   title="Back to Calculation"
                 >
                   <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -1678,7 +1893,7 @@ export function ReportView() {
                   {draftId && (
                     <button
                       onClick={onBackCalculation}
-                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                       title="Back to Calculation Form"
                     >
                       <Calculator className="w-4 h-4 shrink-0" />
@@ -1694,25 +1909,44 @@ export function ReportView() {
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               {isProjectTools ? (
                 <>
-                  {cover?.isSavedToDb && (
-                    <span
-                      className="h-9 px-3 text-xs sm:text-sm bg-emerald-50 text-emerald-700 border border-emerald-200 rounded flex items-center gap-1.5 whitespace-nowrap shrink-0 font-medium"
-                      title="Saved to Database"
-                    >
-                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                      <span className="hidden sm:inline">Saved</span>
-                    </span>
-                  )}
-
                   <button
                     onClick={handlePrint}
                     title="Export PDF"
-                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                    className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
                   >
                     <Download className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Export to PDF</span>
                     <span className="sm:hidden">PDF</span>
                   </button>
+
+                  {!isProjectSubmitted && (
+                    <button
+                      type="button"
+                      onClick={handleClickSubmitProject}
+                      disabled={isSubmittingProject}
+                      title={
+                        salesforceProjectInfo?.requestId
+                          ? `Submit calculation to project ${salesforceProjectLabel}`
+                          : "Link Salesforce data first before submitting to project"
+                      }
+                      className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white rounded transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {isSubmittingProject ? (
+                        <>
+                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                          <span>Submitting...</span>
+                        </>
+                      ) : (
+                        <>
+                          <SendHorizontal className="w-4 h-4 shrink-0" />
+                          <span className="hidden sm:inline">
+                            Submit to Project
+                          </span>
+                          <span className="sm:hidden">Submit</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -1869,6 +2103,156 @@ export function ReportView() {
       />
 
       <ToastModal toast={toast} onClose={() => setToast(null)} />
+
+      {/* ── Salesforce Data Required Modal (when clicking Submit to Project without Salesforce data) ── */}
+      {createPortal(
+        <AnimatePresence>
+          {showSalesforceRequiredModal && (
+            <div className="fixed inset-0 z-[1000] flex items-center justify-center px-4 print:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setShowSalesforceRequiredModal(false)}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm cursor-pointer"
+              />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="salesforce-required-modal-title"
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full max-w-[440px] bg-white rounded-md border border-slate-200/80 shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] p-6 sm:p-7"
+              >
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-14 h-14 mb-4 rounded-full bg-amber-50 border border-amber-200/80 flex items-center justify-center">
+                    <Database className="w-7 h-7 text-amber-500" />
+                  </div>
+                  <h3
+                    id="salesforce-required-modal-title"
+                    className="text-base sm:text-lg font-semibold text-slate-900 mb-2"
+                  >
+                    Salesforce Data Required
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
+                    This calculation cannot be submitted yet because no
+                    Salesforce project is linked. Please go to the{" "}
+                    <span className="font-medium text-slate-800">
+                      Structural
+                    </span>{" "}
+                    page, click{" "}
+                    <span className="font-medium text-slate-800">
+                      Get Salesforce Data
+                    </span>
+                    , and load your Project No. and History No. first.
+                  </p>
+                  <div className="flex items-center gap-3 w-full">
+                    <button
+                      type="button"
+                      onClick={() => setShowSalesforceRequiredModal(false)}
+                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                    >
+                      OK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGoToSalesforceData}
+                      className="flex-[1.5] px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Go to Salesforce Data</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+
+      {/* ── Confirm Submit to Project Modal ── */}
+      {createPortal(
+        <AnimatePresence>
+          {showSubmitProjectModal && (
+            <div className="fixed inset-0 z-[1000] flex items-center justify-center px-4 print:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() =>
+                  !isSubmittingProject && setShowSubmitProjectModal(false)
+                }
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm cursor-pointer"
+              />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="submit-project-modal-title"
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full max-w-[440px] bg-white rounded-md border border-slate-200/80 shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] p-6 sm:p-7"
+              >
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-14 h-14 mb-4 rounded-full bg-blue-50 border border-blue-200/80 flex items-center justify-center">
+                    <SendHorizontal className="w-6 h-6 text-[#0d3b66]" />
+                  </div>
+                  <h3
+                    id="submit-project-modal-title"
+                    className="text-base sm:text-lg font-semibold text-slate-900 mb-2"
+                  >
+                    Submit to Project?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
+                    Are you sure you want to submit this calculation to project{" "}
+                    <span className="font-mono font-semibold text-slate-800">
+                      {salesforceProjectLabel}
+                    </span>
+                    ? Once submitted, the calculation will be saved to the
+                    selected project and you will return to Project Tools to
+                    start a new calculation.
+                  </p>
+                  <div className="flex items-center gap-3 w-full">
+                    <button
+                      type="button"
+                      disabled={isSubmittingProject}
+                      onClick={() => setShowSubmitProjectModal(false)}
+                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmittingProject}
+                      onClick={handleConfirmSubmitProject}
+                      className="flex-[1.3] px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      {isSubmittingProject ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>Submitting...</span>
+                        </>
+                      ) : (
+                        <>
+                          <SendHorizontal className="w-4 h-4 shrink-0" />
+                          <span>Submit to Project</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* ── Report Loading & Error Modals ── */}
       <ReportLoadingModal open={isLoadingReport} />

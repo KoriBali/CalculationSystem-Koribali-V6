@@ -93,13 +93,13 @@ export function SchematicPreviewCard({
             className={`p-2 hp:p-1.5 rounded shrink-0 border transition-colors ${
               isGenerating
                 ? "bg-blue-50 border-blue-200"
-                : "bg-gray-100 border-gray-200"
+                : "bg-blue-50 border-blue-200"
             }`}
           >
             {isGenerating ? (
               <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
             ) : (
-              <CheckCircle2 className="w-5 h-5 text-gray-800" />
+              <CheckCircle2 className="w-5 h-5 text-blue-600" />
             )}
           </div>
           <div>

@@ -85,7 +85,7 @@ export function SchematicEditorModal({
         isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none -z-50 invisible"
       }`}
     >
-      <div className="relative w-full max-w-6xl h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+      <div className="relative w-full max-w-6xl h-[92vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden border border-slate-200">
         {/* Modal Header */}
         <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-3.5 border-b border-gray-200 bg-white shrink-0">
           <div className="min-w-0">
@@ -104,7 +104,7 @@ export function SchematicEditorModal({
                 <button
                   type="button"
                   onClick={onReset}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                   title="Discard manual edits and reset to default schematic"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@ export function SchematicEditorModal({
             <button
               onClick={onClose}
               type="button"
-              className="inline-flex items-center justify-center w-8 h-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors cursor-pointer"
               title="Close"
               aria-label="Close"
             >
@@ -158,7 +158,7 @@ export function SchematicEditorModal({
                 void e;
               }
             }}
-            className="w-full h-full border-0 rounded-xl bg-white shadow-inner"
+            className="w-full h-full border-0 rounded bg-white shadow-inner"
             allow="clipboard-write"
           />
         </div>

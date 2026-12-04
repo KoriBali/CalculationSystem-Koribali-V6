@@ -315,8 +315,11 @@ export function DateInput({
     const date = toDate(value);
     if (date) onChange(toIso(withMonthYear(date, year, month)));
   };
+  const isDisabled = Boolean(rest.disabled);
+
   // Always reopens on the days.
   const showCalendar = (show) => {
+    if (isDisabled && show) return;
     setOpen(show);
     setView("days");
   };
@@ -338,7 +341,9 @@ export function DateInput({
         onChangeRaw={maskInputEvent}
         minDate={parsedMinDate}
         maxDate={parsedMaxDate}
-        open={open}
+        disabled={isDisabled}
+        readOnly={isDisabled}
+        open={isDisabled ? false : open}
         onSelect={() => showCalendar(false)}
         // A click on the icon is "outside" too — the icon's own toggle
         // handles that one.
@@ -364,6 +369,8 @@ export function DateInput({
         customInput={
           <input
             {...rest}
+            disabled={isDisabled}
+            readOnly={isDisabled}
             inputMode="numeric"
             maxLength={10}
             onPaste={handlePaste}
@@ -375,10 +382,10 @@ export function DateInput({
         ref={iconRef}
         type="button"
         onClick={() => showCalendar(!open)}
-        disabled={rest.disabled}
+        disabled={isDisabled}
         aria-label="Open calendar"
-        aria-expanded={open}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:text-[#0d3b66] hover:bg-[#eef2f6] disabled:pointer-events-none"
+        aria-expanded={isDisabled ? false : open}
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:text-[#0d3b66] hover:bg-[#eef2f6] disabled:text-gray-300 disabled:pointer-events-none"
       >
         <CalendarDays className="w-4 h-4" />
       </button>

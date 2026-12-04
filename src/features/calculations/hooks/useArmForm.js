@@ -91,10 +91,32 @@ export function useArmForm(projectType) {
     Utils.updateArm(idArm, updates, setArms, arms);
 
     setArmsErrors((prev) => {
-      if (!prev[idArm]) return prev;
-      const updatedArmErrors = { ...prev[idArm] };
-      Object.keys(updates).forEach((key) => delete updatedArmErrors[key]);
-      return { ...prev, [idArm]: updatedArmErrors };
+      const next = { ...prev };
+      let changed = false;
+      if (next[idArm]) {
+        const updatedArmErrors = { ...next[idArm] };
+        Object.keys(updates).forEach((key) => {
+          if (key in updatedArmErrors) {
+            delete updatedArmErrors[key];
+            changed = true;
+          }
+        });
+        next[idArm] = updatedArmErrors;
+      }
+      if ("name" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
 
@@ -156,10 +178,32 @@ export function useArmForm(projectType) {
     Utils.updateAo(idAo, updates, armObjects, updateActiveArmObjects);
 
     setAoErrors((prev) => {
-      if (!prev[idAo]) return prev;
-      const updatedAoErrors = { ...prev[idAo] };
-      Object.keys(updates).forEach((key) => delete updatedAoErrors[key]);
-      return { ...prev, [idAo]: updatedAoErrors };
+      const next = { ...prev };
+      let changed = false;
+      if (next[idAo]) {
+        const updatedAoErrors = { ...next[idAo] };
+        Object.keys(updates).forEach((key) => {
+          if (key in updatedAoErrors) {
+            delete updatedAoErrors[key];
+            changed = true;
+          }
+        });
+        next[idAo] = updatedAoErrors;
+      }
+      if ("name" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (
+            typeof next[k]?.name === "string" &&
+            next[k].name.toLowerCase().includes("unique")
+          ) {
+            const copy = { ...next[k] };
+            delete copy.name;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
     });
   };
 

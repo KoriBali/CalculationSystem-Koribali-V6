@@ -74,7 +74,9 @@ export function CaseOutputsTab({
             No {isCalc ? "Calculation" : "Drawing"} Cases Created Yet
           </span>
           <span className="mt-1 text-xs md:text-sm text-slate-500 max-w-sm">
-            Once you add a case in the section above and run the calculations or drawings, its output reports and diagrams will automatically appear here.
+            Once you add a case in the section above and run the calculations or
+            drawings, its output reports and diagrams will automatically appear
+            here.
           </span>
         </div>
       </div>
@@ -94,11 +96,12 @@ export function CaseOutputsTab({
       {relevantCases.map((c, idx) => {
         const isCollapsed = Boolean(collapsedCases[c.id]);
         const caseNumber = c.no || `Case ${idx + 1}`;
-        const caseTitle = c.title || (isCalc ? "Structural Analysis" : "Production Drawing");
+        const caseTitle =
+          c.title || (isCalc ? "Structural Analysis" : "Production Drawing");
 
         // Files uploaded specifically for this case
         const caseUploadedFiles = files.filter(
-          (f) => f.caseId === c.id || f.caseNo === c.no
+          (f) => f.caseId === c.id || f.caseNo === c.no,
         );
 
         // System outputs defined for this case
@@ -158,8 +161,8 @@ export function CaseOutputsTab({
                   onClick={() => setSelectedCaseForUpload(c)}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors"
                 >
-                  <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
-                  + Upload to {caseNumber}
+                  <UploadCloud className="w-3.5 h-3.5 text-slate-500" />+ Upload
+                  to {caseNumber}
                 </button>
                 <button
                   type="button"
@@ -167,9 +170,9 @@ export function CaseOutputsTab({
                   className="p-1 text-slate-400 hover:text-slate-600 rounded transition-colors"
                 >
                   {isCollapsed ? (
-                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-6 h-6" />
                   ) : (
-                    <ChevronUp className="w-4 h-4" />
+                    <ChevronUp className="w-6 h-6" />
                   )}
                 </button>
               </div>
@@ -203,7 +206,9 @@ export function CaseOutputsTab({
                                 <span className="truncate">{file.name}</span>
                               </div>
                             </td>
-                            <td className={`${TD} text-slate-500`}>{file.type}</td>
+                            <td className={`${TD} text-slate-500`}>
+                              {file.type}
+                            </td>
                             <td className={TD}>
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 {file.source}
@@ -243,11 +248,16 @@ export function CaseOutputsTab({
                           {caseUploadedFiles.map((file) => {
                             const canOpen = fileBlob(file.id) !== null;
                             return (
-                              <tr key={file.id} className="hover:bg-slate-50/40">
+                              <tr
+                                key={file.id}
+                                className="hover:bg-slate-50/40"
+                              >
                                 <td className={TD}>
                                   <div className="flex items-center gap-2 font-medium text-slate-700">
                                     <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                                    <span className="truncate">{file.name}</span>
+                                    <span className="truncate">
+                                      {file.name}
+                                    </span>
                                     {file.note && (
                                       <span className="text-[10px] text-slate-400 italic">
                                         ({file.note})
@@ -258,7 +268,9 @@ export function CaseOutputsTab({
                                 <td className={`${TD} text-slate-500`}>
                                   {formatFileSize(file.size)}
                                 </td>
-                                <td className={`${TD} text-slate-400 text-[11px]`}>
+                                <td
+                                  className={`${TD} text-slate-400 text-[11px]`}
+                                >
                                   Uploaded by {file.uploadedBy || "You"}
                                 </td>
                                 <td className={`${TD} text-right`}>

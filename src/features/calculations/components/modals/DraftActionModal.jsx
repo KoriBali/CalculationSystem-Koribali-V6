@@ -35,7 +35,7 @@ export function DraftActionModal({
   return createPortal(
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
       {/* Modal card */}
-      <div className="relative w-full max-w-xs sm:max-w-[500px] bg-white border border-gray-200 rounded-xl sm:rounded-2xl shadow-xl p-4 sm:p-8">
+      <div className="relative w-full max-w-xs sm:max-w-[500px] bg-white border border-gray-200 rounded-md shadow-xl p-4 sm:p-8">
         
         <div className="flex flex-col items-center text-center">
           {/* Warning icon */}
@@ -61,7 +61,7 @@ export function DraftActionModal({
               type="button"
               onClick={onDiscard}
               disabled={isLoading}
-              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-red-50 text-red-600 border border-red-200 rounded-md sm:rounded-lg hover:bg-red-100 hover:border-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100 hover:border-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               Don't Save
             </button>
@@ -71,7 +71,7 @@ export function DraftActionModal({
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded-md sm:rounded-lg hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               Cancel
             </button>
@@ -81,7 +81,7 @@ export function DraftActionModal({
               type="button"
               onClick={handleSaveClick}
               disabled={isLoading}
-              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-[#0d3b66] text-white rounded-md sm:rounded-lg hover:bg-[#154c80] transition-colors flex items-center justify-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              className="flex-1 py-2.5 sm:py-3 font-bold text-xs sm:text-sm bg-[#0d3b66] text-white rounded hover:bg-[#154c80] transition-colors flex items-center justify-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer shadow-sm"
             >
               {isLoading ? (
                 <>

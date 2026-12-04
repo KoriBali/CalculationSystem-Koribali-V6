@@ -41,8 +41,8 @@ export const ToastModal = ({
             className={`
               relative bg-white shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] border border-slate-100/80
               ${toast.type === "success"
-                ? "w-full max-w-[320px] sm:max-w-[360px] rounded-3xl p-8 flex flex-col items-center text-center"
-                : "w-full max-w-[420px] rounded-2xl p-6 sm:p-7"
+                ? "w-full max-w-[320px] sm:max-w-[360px] rounded-md p-8 flex flex-col items-center text-center"
+                : "w-full max-w-[420px] rounded-md p-6 sm:p-7"
               }
             `}
           >
@@ -89,7 +89,7 @@ export const ToastModal = ({
                 {/* Header with Icon and Title */}
                 <div className="flex items-start gap-4">
                   <div
-                    className={`flex-shrink-0 flex items-center justify-center w-11 h-11 rounded-xl shadow-xs ${
+                    className={`flex-shrink-0 flex items-center justify-center w-11 h-11 rounded shadow-xs ${
                       toast.type === "error"
                         ? "bg-rose-50 text-rose-600 border border-rose-200/70"
                         : "bg-amber-50 text-amber-600 border border-amber-200/70"
@@ -112,7 +112,7 @@ export const ToastModal = ({
                 <div className="mt-6 pt-3 border-t border-slate-100 flex items-center justify-end">
                   <button
                     onClick={onClose}
-                    className="w-full sm:w-auto min-w-[96px] px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                    className="w-full sm:w-auto min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
                   >
                     OK
                   </button>

@@ -41,6 +41,17 @@ const toFixed3 = (val, fallback = "") => {
 };
 
 /**
+ * Format koefisien bentuk angin (C): jika integer tampil 1 desimal (1 -> "1.0"),
+ * selain itu pertahankan presisi asli (0.7 -> "0.7", 1.2 -> "1.2", 0.75 -> "0.75").
+ */
+const formatShapeFactor = (val, fallback = "") => {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  if (Number.isNaN(n)) return String(val);
+  return Number.isInteger(n) ? n.toFixed(1) : String(n);
+};
+
+/**
  * Dedicated 1-page block: ■BOX開口部断面性能の算定 (selalu 1 halaman A4 tersendiri seperti Page 2 Schematic)
  * Bila data `officialReport.opening` belum tersedia dari BE, nilai angka dibiarkan kosong dan hanya satuan yang tampil.
  */
@@ -429,6 +440,84 @@ export const createBlocks = (
   const blocks = [];
   let sectionCounter = 0;
 
+  // Deteksi lebih awal keberadaan OHW, Direct Object, dan Arm Object untuk dipakai di Page 1 (C: 風力係数) & section selanjutnya
+  const rawOhwSource =
+    (Array.isArray(officialReport?.geometry?.overheadWires) &&
+    officialReport.geometry.overheadWires.length > 0
+      ? officialReport.geometry.overheadWires
+      : null) ||
+    (Array.isArray(overheadWires) && overheadWires.length > 0
+      ? overheadWires
+      : null) ||
+    (Array.isArray(officialReport?.overheadWires) &&
+    officialReport.overheadWires.length > 0
+      ? officialReport.overheadWires
+      : null) ||
+    (Array.isArray(officialReport?.overhead_wires) &&
+    officialReport.overhead_wires.length > 0
+      ? officialReport.overhead_wires
+      : []);
+
+  const ohwSpecRows = rawOhwSource.filter(
+    (w) =>
+      w &&
+      (w.name ||
+        w.wireName ||
+        w.wire_name ||
+        w.span != null ||
+        w.spanLengthM != null ||
+        w.span_length_m != null ||
+        w.diameter != null ||
+        w.diameterMm != null ||
+        w.diameter_mm != null ||
+        w.weight != null ||
+        w.massPerLengthKgM != null ||
+        w.mass_per_length_kg_m != null),
+  );
+
+  const hasOverheadWires = ohwSpecRows.length > 0;
+
+  const hasDirectObject =
+    (Array.isArray(officialReport?.geometry?.directObjects) &&
+      officialReport.geometry.directObjects.length > 0) ||
+    (Array.isArray(officialReport?.directObjects) &&
+      officialReport.directObjects.length > 0) ||
+    (Array.isArray(officialReport?.sections) &&
+      officialReport.sections.some((sec) =>
+        (sec?.rows || []).some(
+          (r) => r?.kind === "direct_object" || r?.kind === "directObject",
+        ),
+      )) ||
+    (Array.isArray(resultsDo) && resultsDo.length > 0);
+
+  const hasArmObject =
+    (Array.isArray(officialReport?.geometry?.arms) &&
+      officialReport.geometry.arms.some(
+        (a) => Array.isArray(a?.objects) && a.objects.length > 0,
+      )) ||
+    (Array.isArray(officialReport?.arms) &&
+      officialReport.arms.some(
+        (a) =>
+          Array.isArray(a?.loads) &&
+          (a.loads.some(
+            (l) =>
+              l?.kind === "arm_object" ||
+              l?.kind === "armObject" ||
+              l?.kind === "object" ||
+              l?.kind === "fixture" ||
+              (l?.kind && l.kind !== "arm" && l.kind !== "arm_body"),
+          ) ||
+            a.loads.length > 1),
+      )) ||
+    (Array.isArray(officialReport?.sections) &&
+      officialReport.sections.some((sec) =>
+        (sec?.rows || []).some(
+          (r) => r?.kind === "arm_object" || r?.kind === "armObject",
+        ),
+      ));
+
+  const hasFixtureOrDirectObject = hasDirectObject || hasArmObject;
+
   // ── 0. PAGE 1 BLOCKS (1. 計算条件 & 1) ~ 5) 支持柱の仕様) ────────────────────
 
   // p1-1: 1. 計算条件 + 1). 設計基準 + 2). 設計風速
@@ -537,7 +626,25 @@ export const createBlocks = (
             </div>
             <div className="flex justify-start ml-[19px]">
               <span className="jp tracking-[0.1em] mr-[2px]">○鋼管:</span>
-              <span className="mr-9">0.7</span>
+              <span className="mr-9">
+                {formatShapeFactor(officialReport?.poleShapeFactor ?? 0.7)}
+              </span>
+              {hasFixtureOrDirectObject && (
+                <>
+                  <span className="jp tracking-[0.1em] mr-[2px]">灯具:</span>
+                  <span className="mr-9">
+                    {formatShapeFactor(officialReport?.armObjectShapeFactor)}
+                  </span>
+                </>
+              )}
+              {hasOverheadWires && (
+                <>
+                  <span className="jp tracking-[0.1em] mr-[2px]">架空線:</span>
+                  <span>
+                    {formatShapeFactor(officialReport?.overheadWireShapeFactor)}
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex justify-start">
@@ -583,45 +690,7 @@ export const createBlocks = (
     ),
   });
 
-  // p1-ohw-*: 5). 架空線の仕様 (hanya tampil jika ada Overhead Wire)
-  // Prioritaskan `officialReport.geometry.overheadWires` (berisi spanLengthM, diameterMm, massPerLengthKgM),
-  // lalu fallback ke `overheadWires` inputan atau `officialReport.overheadWires`
-  const rawOhwSource =
-    (Array.isArray(officialReport?.geometry?.overheadWires) &&
-    officialReport.geometry.overheadWires.length > 0
-      ? officialReport.geometry.overheadWires
-      : null) ||
-    (Array.isArray(overheadWires) && overheadWires.length > 0
-      ? overheadWires
-      : null) ||
-    (Array.isArray(officialReport?.overheadWires) &&
-    officialReport.overheadWires.length > 0
-      ? officialReport.overheadWires
-      : null) ||
-    (Array.isArray(officialReport?.overhead_wires) &&
-    officialReport.overhead_wires.length > 0
-      ? officialReport.overhead_wires
-      : []);
-
-  const ohwSpecRows = rawOhwSource.filter(
-    (w) =>
-      w &&
-      (w.name ||
-        w.wireName ||
-        w.wire_name ||
-        w.span != null ||
-        w.spanLengthM != null ||
-        w.span_length_m != null ||
-        w.diameter != null ||
-        w.diameterMm != null ||
-        w.diameter_mm != null ||
-        w.weight != null ||
-        w.massPerLengthKgM != null ||
-        w.mass_per_length_kg_m != null),
-  );
-
-  const hasOverheadWires = ohwSpecRows.length > 0;
-
+  // Helper render spesifikasi 1 OHW (dipakai di bagian 6). 架空線の仕様)
   const renderOhwSpecBlock = (w) => {
     const wireName = formatRawVal(w?.name ?? w?.wireName ?? w?.wire_name, "");
 
@@ -1074,8 +1143,9 @@ export const createBlocks = (
     // Gabungkan judul 3. 架空線張力の算出 T + OHW pertama agar judul tidak terpisah sendiri
     blocks.push({
       id: "ohw-tension-0",
+      ptValue: 40,
       node: (
-        <section className="pt-[20px]">
+        <section className="pt-[40px]">
           <h2 className="page1-title">
             <span className="page1-number">{ohwTensionSectionNumber}.</span>
             <span className="page1-text tracking-[0.1em] jp">
@@ -1104,15 +1174,371 @@ export const createBlocks = (
     });
   }
 
+  // ── 0.9. SECTION ARM: 照明アーム-1の検討, 照明アーム-2の検討, ... (hanya tampil jika ada data.arms) ──
+  const reportArms = Array.isArray(officialReport?.arms)
+    ? officialReport.arms
+    : [];
+  const geometryArms = Array.isArray(officialReport?.geometry?.arms)
+    ? officialReport.geometry.arms
+    : [];
+
+  if (reportArms.length > 0) {
+    reportArms.forEach((arm, armIndex) => {
+      const armSuffix = armIndex + 1;
+      const armVarSuffix = `A${armSuffix}`;
+      const geomArm = geometryArms[armIndex] || {};
+      const loads = Array.isArray(arm?.loads) ? arm.loads : [];
+
+      const armDia = formatRawVal(
+        geomArm.diameterMm ??
+          arm?.specification?.diameterMm ??
+          arm?.diameterMm,
+      );
+      const armThk = formatRawVal(
+        geomArm.thicknessMm ??
+          arm?.specification?.thicknessMm ??
+          arm?.thicknessMm,
+      );
+      const armMaterial =
+        geomArm.materialName ??
+        arm?.specification?.materialName ??
+        arm?.materialName ??
+        "";
+      const armZ = formatRawVal(
+        arm?.specification?.sectionModulusCm3 ??
+          arm?.sectionModulusCm3 ??
+          geomArm.sectionModulusCm3,
+      );
+
+      const armFixLoadVal = arm?.totalFixLoadN ?? arm?.verticalLoadN;
+      const armWindLoadVal =
+        arm?.windLoadN ?? arm?.totalWindLoadN ?? arm?.horizontalLoadN;
+      const armMwDisplay = toFixed1(
+        arm?.totalFixLoadMomentNm ?? arm?.fixLoadMomentNm,
+      );
+      const armMpDisplay = toFixed1(
+        arm?.totalWindMomentNm ?? arm?.windMomentNm,
+      );
+      const armMmaxDisplay = toFixed1(arm?.bendingMomentNm);
+      const armCalcStress = toFixed1(arm?.calculatedStressNMm2);
+      const armAllowStress =
+        arm?.allowableStressNMm2 != null
+          ? String(Math.round(Number(arm.allowableStressNMm2)))
+          : officialReport?.allowableStressNMm2 != null
+            ? String(Math.round(Number(officialReport.allowableStressNMm2)))
+            : "";
+      const armUtilRatio = formatRawVal(arm?.utilizationRatio);
+      const isArmOk =
+        arm?.status === "ok" ||
+        (arm?.status !== "ng" &&
+          arm?.utilizationRatio != null &&
+          Number(arm.utilizationRatio) <= 1.0);
+
+      // arm-*-1: Header 照明アーム-{n}の検討 + 1). 荷重計算
+      blocks.push({
+        id: `arm-${armSuffix}-1`,
+        ptValue: 40,
+        node: (
+          <section className="pt-[40px]">
+            <h2 className="page1-title">
+              <span className="page1-number">{3 + sectionCounter++}.</span>
+              <span className="page1-text tracking-[0.1em] jp">
+                照明アーム-{armSuffix}の検討
+              </span>
+              <span className="page1-text ml-[18px] jp">φ</span>
+              <span className="page1-text">{armDia}</span>
+              <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+              <span className="page1-text">t{armThk}</span>
+              <span className="page1-text ml-[20px]">{armMaterial}</span>
+              <span className="page1-text ml-[20px]">
+                Z = {armZ} cm<sup>3</sup>
+              </span>
+            </h2>
+
+            <div className="flex flex-col">
+              <div className="flex justify-start ml-[22px] mb-0">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.1em] jp">荷重計算</span>
+              </div>
+
+              <div className="ml-[25px]">
+                <table className="tables-pages">
+                  <thead>
+                    <tr className="tracking-[0.1em] jp">
+                      <th className="col-num" rowSpan={2}></th>
+                      <th rowSpan={2}>名 称</th>
+                      <th className="col-left" colSpan={1}>
+                        単位重量
+                      </th>
+                      <th className="col-left" rowSpan={2}>
+                        個数
+                      </th>
+                      <th className="col-left" rowSpan={1}>
+                        固定荷重
+                      </th>
+                      <th className="col-gap"></th>
+                      <th className="col-right" colSpan={1}>
+                        受風面積
+                      </th>
+                      <th className="col-right" colSpan={1}>
+                        風力係数
+                      </th>
+                      <th className="col-right" colSpan={1}>
+                        単位風荷重
+                      </th>
+                      <th className="col-right" colSpan={1}>
+                        個数
+                      </th>
+                      <th className="col-right" colSpan={1}>
+                        風荷重
+                      </th>
+                    </tr>
+
+                    <tr>
+                      <th className="col-left">W(N)</th>
+                      <th className="col-left">(N)</th>
+                      <th className="col-gap"></th>
+                      <th className="col-right">
+                        (m<sup>2</sup>)
+                      </th>
+                      <th className="col-right">C</th>
+                      <th className="col-right">P(N)</th>
+                      <th className="tracking-[0.1em] jp">(受風物)</th>
+                      <th className="col-right">(N)</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {loads.map((load, i) => {
+                      const unitWeightVal =
+                        load.unitWeightN ??
+                        (load.fixLoadN != null && load.quantity
+                          ? Number(load.fixLoadN) / Number(load.quantity)
+                          : "");
+                      const areaVal =
+                        load.projectedAreaM2 ??
+                        load.projectedAreaPerUnitM2 ??
+                        "";
+                      const unitWindLoadVal =
+                        load.windLoadPerUnitN ??
+                        (load.windLoadN != null && load.quantity
+                          ? Number(load.windLoadN) / Number(load.quantity)
+                          : "");
+
+                      return (
+                        <tr key={i}>
+                          <td className="col-num">{i + 1}</td>
+                          <td className="col-1 tracking-[0.1em] jp">
+                            {load.name ?? ""}
+                          </td>
+                          <td className="col-left">
+                            {toFixed1(unitWeightVal)}
+                          </td>
+                          <td className="col-left">
+                            {formatRawVal(load.quantity)}
+                          </td>
+                          <td className="col-left">
+                            {toFixed1(load.fixLoadN)}
+                          </td>
+                          <td className="col-gap"></td>
+                          <td className="col-right">{toFixed3(areaVal)}</td>
+                          <td className="col-right">
+                            {toFixed1(load.windCoefficient)}
+                          </td>
+                          <td className="col-right">
+                            {toFixed1(unitWindLoadVal)}
+                          </td>
+                          <td className="col-right">
+                            {formatRawVal(load.windQuantity ?? load.quantity)}
+                          </td>
+                          <td className="col-right">
+                            {toFixed1(load.windLoadN)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+
+                  <tfoot>
+                    <tr>
+                      <td className="col-num"></td>
+                      <td className="col-1-tf"></td>
+                      <td colSpan={2} className="tfoot-title col-left">
+                        <span className="tracking-[0.1em] jp">鉛直力 </span>N
+                        {armVarSuffix}=
+                      </td>
+                      <td className="tfoot-value col-left">
+                        {toFixed1(armFixLoadVal)}
+                      </td>
+                      <td className="col-gap"></td>
+                      <td colSpan={4} className="tfoot-title col-right">
+                        <span className="tracking-[0.1em] jp">水平力 </span>
+                        Pmax{armVarSuffix}=
+                      </td>
+                      <td colSpan={1} className="tfoot-value col-right">
+                        {toFixed1(armWindLoadVal)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+
+      // arm-*-2: 2). 固定時曲げモーメント
+      blocks.push({
+        id: `arm-${armSuffix}-2`,
+        node: (
+          <section className="pt-[20px]">
+            <div className="flex flex-col">
+              <div className="flex justify-start ml-[22px] mb-0">
+                <span className="page1-number">2).</span>
+                <span className="page1-text tracking-[0.1em] jp">
+                  固定時曲げモーメント
+                </span>
+              </div>
+              <div className="flex justify-start ml-[44px]">
+                <span className="mr-[8px]">Mw{armVarSuffix} =</span>
+                <span>{armMwDisplay ? `${armMwDisplay} N・m` : "N・m"}</span>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+
+      // arm-*-3: 3). 風時曲げモーメント
+      blocks.push({
+        id: `arm-${armSuffix}-3`,
+        node: (
+          <section className="pt-[20px]">
+            <div className="flex flex-col">
+              <div className="flex justify-start ml-[22px] mb-0">
+                <span className="page1-number">3).</span>
+                <span className="page1-text tracking-[0.1em] jp">
+                  風時曲げモーメント
+                </span>
+              </div>
+              <div className="flex justify-start ml-[44px]">
+                <span className="mr-[8px]">Mp{armVarSuffix} =</span>
+                <span>{armMpDisplay ? `${armMpDisplay} N・m` : "N・m"}</span>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+
+      // arm-*-4: 4). 合成曲げモーメント
+      blocks.push({
+        id: `arm-${armSuffix}-4`,
+        node: (
+          <section className="pt-[20px]">
+            <div className="flex flex-col">
+              <div className="flex justify-start ml-[22px] mb-0">
+                <span className="page1-number">4).</span>
+                <span className="page1-text tracking-[0.1em] jp">
+                  合成曲げモーメント
+                </span>
+              </div>
+              <div className="flex justify-start ml-[44px]">
+                <span className="mr-[8px]">
+                  Mmax{armVarSuffix} = (Mw{armVarSuffix}
+                  <sup>2</sup>+Mp{armVarSuffix}
+                  <sup>2</sup>)<sup>0.5</sup> =
+                </span>
+                <span>
+                  {armMmaxDisplay ? `${armMmaxDisplay} N・m` : "N・m"}
+                </span>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+
+      // arm-*-5: 5). 曲げ応力度
+      blocks.push({
+        id: `arm-${armSuffix}-5`,
+        node: (
+          <section className="pt-[20px]">
+            <div className="flex flex-col">
+              <div className="flex justify-start ml-[22px] mb-0">
+                <span className="page1-number">5).</span>
+                <span className="page1-text tracking-[0.1em] jp">
+                  曲げ応力度
+                </span>
+              </div>
+
+              <div className="flex justify-start ml-[44px]">
+                <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
+                <span className="mr-[8px]">M{armVarSuffix}/Z =</span>
+                <span>
+                  {armCalcStress} N/mm<sup>2</sup>
+                </span>
+              </div>
+
+              <div className="ml-[68px] leading-none inline-block">
+                <div className="inline-block">
+                  <div className="flex items-center whitespace-nowrap">
+                    <div className="flex flex-col items-center">
+                      <div className="border-b border-black pb-[3px] tracking-[0.1em] px-1.5">
+                        cσb
+                      </div>
+                      <div className="mt-[3px] tracking-[0.05em]">sfb</div>
+                    </div>
+                    <div className="mx-2">=</div>
+                    <div className="flex flex-col items-center">
+                      <div className="border-b border-black pb-[3px] px-1.5">
+                        {armCalcStress}
+                      </div>
+                      <div className="mt-[3px]">{armAllowStress}</div>
+                    </div>
+                    <div className="mx-2">=</div>
+                    <div className="flex items-center">
+                      <span>{armUtilRatio}</span>
+                      <span className="mx-3.5">{isArmOk ? "<" : ">"}</span>
+                      <span className="pr-4">
+                        {armUtilRatio
+                          ? `1.0・・・${isArmOk ? "O.K" : "N.G"}`
+                          : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="border-t border-black mt-[3px] w-full"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+    });
+  }
+
   // ── 1. JIKA TERSEDIA OFFICIAL REPORT DARI BACKEND (/runs/{runId}/report) ──
   const sections = officialReport?.sections;
   const foundation = officialReport?.foundation;
 
   if (sections && Array.isArray(sections) && sections.length > 0) {
+    const armMwRefLabel =
+      reportArms.length > 0
+        ? reportArms.map((_, i) => `MwA${i + 1}`).join("+")
+        : "MwA1";
+
     sections.forEach((s, index) => {
       const suffix = index + 1;
       const rows = s.rows || [];
-      const sectionHasOhw = rows.some((r) => r?.kind === "overhead_wire");
+      const sectionHasOhw =
+        rows.some((r) => r?.kind === "overhead_wire") ||
+        (s.wireTensionMomentNm != null && Number(s.wireTensionMomentNm) > 0);
+      const sectionHasArm =
+        rows.some(
+          (r) =>
+            r?.kind === "arm" ||
+            r?.kind === "arm_object" ||
+            r?.kind === "arm_body",
+        ) ||
+        (s.armFixLoadMomentNm != null && Number(s.armFixLoadMomentNm) > 0);
+      const hasCombinedMoment = sectionHasArm || sectionHasOhw;
       const tablePmaxVal = sectionHasOhw
         ? (s.windLoadN ?? s.horizontalLoadN)
         : s.horizontalLoadN;
@@ -1120,12 +1546,13 @@ export const createBlocks = (
       // c1 = (Consideration of pillars) & 荷重計算 (Load calculation)
       blocks.push({
         id: `c1-${suffix}`,
+        ptValue: 40,
         node: (
-          <section className="pt-[20px]">
+          <section className="pt-[40px]">
             <h2 className="page1-title">
               <span className="page1-number">{3 + sectionCounter++}.</span>
               <span className="page1-text tracking-[0.1em] jp">
-                {s.poleName || `Pole-${suffix}`}:
+                支持柱-{suffix}の検討
               </span>
               <span className="page1-text ml-[18px] jp">φ</span>
               <span className="page1-text">{formatRawVal(s.diameterMm)}</span>
@@ -1275,15 +1702,49 @@ export const createBlocks = (
         ),
       });
 
-      // c2 = 風時曲げモーメント (Bending Moment due to Wind)
-      // Jika section mengandung OHW, Mp membaca field momen angin murni dari BE (kosong dulu bila BE belum kirim).
-      // Jika tanpa OHW, Mp memakai s.bendingMomentNm.
-      const rawMpVal = sectionHasOhw
-        ? (s.windBendingMomentNm ??
-          s.wind_bending_moment_nm ??
-          s.windMomentNm ??
-          s.wind_moment_nm)
-        : s.bendingMomentNm;
+      let subNum = 2;
+
+      // Jika section memiliki arm, tambahkan sub 固定時曲げモーメント tepat sebelum Mp
+      if (sectionHasArm) {
+        const mwSubNumber = subNum++;
+        const rawMwVal = s.armFixLoadMomentNm;
+        const mwDisplay =
+          rawMwVal !== undefined && rawMwVal !== null && rawMwVal !== ""
+            ? toFixed1(rawMwVal)
+            : "";
+
+        blocks.push({
+          id: `c2-mw-${suffix}`,
+          node: (
+            <section className="pt-[20px]">
+              <div className="flex flex-col">
+                <div className="flex justify-start ml-[22px] mb-0">
+                  <span className="page1-number">{mwSubNumber}).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    固定時曲げモーメント
+                  </span>
+                </div>
+                <div className="flex justify-start ml-[44px]">
+                  <span className="mr-[8px]">
+                    Mw{suffix} = {armMwRefLabel} =
+                  </span>
+                  <span>{mwDisplay ? `${mwDisplay} N・m` : "N・m"}</span>
+                </div>
+              </div>
+            </section>
+          ),
+        });
+      }
+
+      // c2 = 風時曲げモーメント (Bending Moment due to Wind — ambil dari ordinaryWindMomentNm)
+      const mpSubNumber = subNum++;
+      const rawMpVal =
+        s.ordinaryWindMomentNm ??
+        s.windBendingMomentNm ??
+        s.wind_bending_moment_nm ??
+        s.windMomentNm ??
+        s.wind_moment_nm ??
+        (!hasCombinedMoment ? s.bendingMomentNm : undefined);
       const mpDisplay =
         rawMpVal !== undefined && rawMpVal !== null && rawMpVal !== ""
           ? toFixed1(rawMpVal)
@@ -1295,7 +1756,7 @@ export const createBlocks = (
           <section className="pt-[20px]">
             <div className="flex flex-col">
               <div className="flex justify-start ml-[22px] mb-0">
-                <span className="page1-number">2).</span>
+                <span className="page1-number">{mpSubNumber}).</span>
                 <span className="page1-text tracking-[0.1em] jp">
                   風時曲げモーメント
                 </span>
@@ -1309,8 +1770,9 @@ export const createBlocks = (
         ),
       });
 
-      // Jika section mengandung OHW, tambahkan sub 3). MT & sub 4). Mmax sebelum 曲げ応力度
+      // Jika section mengandung OHW, tambahkan sub 架空線張力による曲げモーメント (MT)
       if (sectionHasOhw) {
+        const mtSubNumber = subNum++;
         const rawMtVal =
           s.wireTensionMomentNm ??
           s.wire_tension_moment_nm ??
@@ -1323,21 +1785,13 @@ export const createBlocks = (
             ? toFixed1(rawMtVal)
             : "";
 
-        const mmaxDisplay =
-          s.bendingMomentNm !== undefined &&
-          s.bendingMomentNm !== null &&
-          s.bendingMomentNm !== ""
-            ? toFixed1(s.bendingMomentNm)
-            : "";
-
-        // 3). 架空線張力による曲げモーメント (Bending Moment due to OHW Tension)
         blocks.push({
           id: `c2-mt-${suffix}`,
           node: (
             <section className="pt-[20px]">
               <div className="flex flex-col">
                 <div className="flex justify-start ml-[22px] mb-0">
-                  <span className="page1-number">3).</span>
+                  <span className="page1-number">{mtSubNumber}).</span>
                   <span className="page1-text tracking-[0.1em] jp">
                     架空線張力による曲げモーメント
                   </span>
@@ -1350,26 +1804,56 @@ export const createBlocks = (
             </section>
           ),
         });
+      }
 
-        // 4). 合成曲げモーメント (Combined Bending Moment)
+      // Jika section mengandung Arm dan/atau OHW, tambahkan sub 合成曲げモーメント (Mmax = bendingMomentNm)
+      if (hasCombinedMoment) {
+        const mmaxSubNumber = subNum++;
+        const mmaxDisplay =
+          s.bendingMomentNm !== undefined &&
+          s.bendingMomentNm !== null &&
+          s.bendingMomentNm !== ""
+            ? toFixed1(s.bendingMomentNm)
+            : "";
+
         blocks.push({
           id: `c2-mmax-${suffix}`,
           node: (
             <section className="pt-[20px]">
               <div className="flex flex-col">
                 <div className="flex justify-start ml-[22px] mb-0">
-                  <span className="page1-number">4).</span>
+                  <span className="page1-number">{mmaxSubNumber}).</span>
                   <span className="page1-text tracking-[0.1em] jp">
                     合成曲げモーメント
                   </span>
                 </div>
                 <div className="flex justify-start ml-[44px]">
                   <span className="mr-[8px]">
-                    Mmax{suffix} = {"{"}Mp{suffix}
-                    <sup>2</sup>+MT{suffix}
-                    <sup>2</sup>
-                    {"}"}
-                    <sup>0.5</sup> =
+                    Mmax{suffix} ={" "}
+                    {sectionHasArm && sectionHasOhw ? (
+                      <>
+                        {"{"}Mw{suffix}
+                        <sup>2</sup>+Mp{suffix}
+                        <sup>2</sup>+MT{suffix}
+                        <sup>2</sup>
+                        {"}"}
+                        <sup>0.5</sup> =
+                      </>
+                    ) : sectionHasArm ? (
+                      <>
+                        (Mw{suffix}
+                        <sup>2</sup>+Mp{suffix}
+                        <sup>2</sup>)<sup>0.5</sup> =
+                      </>
+                    ) : (
+                      <>
+                        {"{"}Mp{suffix}
+                        <sup>2</sup>+MT{suffix}
+                        <sup>2</sup>
+                        {"}"}
+                        <sup>0.5</sup> =
+                      </>
+                    )}
                   </span>
                   <span>{mmaxDisplay ? `${mmaxDisplay} N・m` : "N・m"}</span>
                 </div>
@@ -1379,8 +1863,8 @@ export const createBlocks = (
         });
       }
 
-      // c3 = 曲げ応力度 (Bending Stress — nomor 5). jika ada OHW, 3). jika tanpa OHW)
-      const stressSubNumber = sectionHasOhw ? 5 : 3;
+      // c3 = 曲げ応力度 (Bending Stress)
+      const stressSubNumber = subNum++;
       const calcStress = toFixed1(s.calculatedStressNMm2);
       const allowStress =
         s.allowableStressNMm2 != null
@@ -1391,7 +1875,9 @@ export const createBlocks = (
       const utilRatio = formatRawVal(s.utilizationRatio);
       const isOk =
         s.status === "ok" ||
-        (s.utilizationRatio != null && Number(s.utilizationRatio) <= 1.0);
+        (s.status !== "ng" &&
+          s.utilizationRatio != null &&
+          Number(s.utilizationRatio) <= 1.0);
 
       blocks.push({
         id: `c3-${suffix}`,
@@ -1408,7 +1894,7 @@ export const createBlocks = (
               <div className="flex justify-start ml-[44px]">
                 <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
                 <span className="mr-[8px]">
-                  {sectionHasOhw ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
+                  {hasCombinedMoment ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
                 </span>
                 <span>
                   {calcStress} N/mm<sup>2</sup>
@@ -1434,7 +1920,7 @@ export const createBlocks = (
                     <div className="mx-2">=</div>
                     <div className="flex items-center">
                       <span>{utilRatio}</span>
-                      <span className="mx-3.5">&lt;</span>
+                      <span className="mx-3.5">{isOk ? "<" : ">"}</span>
                       <span className="pr-4">
                         {utilRatio ? `1.0・・・${isOk ? "O.K" : "N.G"}` : ""}
                       </span>
@@ -1461,8 +1947,9 @@ export const createBlocks = (
 
     blocks.push({
       id: "c4",
+      ptValue: 40,
       node: (
-        <section className="pt-[20px]">
+        <section className="pt-[40px]">
           <h2 className="page1-title">
             <span className="page1-number">{3 + sectionCounter++}.</span>
             <span className="page1-text tracking-[0.1em] jp">
@@ -1521,12 +2008,13 @@ export const createBlocks = (
     // c1 = (Consideration of pillars) & 荷重計算 (Load calculation)
     blocks.push({
       id: `c1-${suffix}`,
+      ptValue: 40,
       node: (
-        <section className="pt-[20px]">
+        <section className="pt-[40px]">
           <h2 className="page1-title">
             <span className="page1-number">{3 + sectionCounter++}.</span>
             <span className="page1-text tracking-[0.1em] jp">
-              {r?.name ?? ""}:
+              支持柱-{suffix}の検討
             </span>
             <span className="page1-text ml-[18px] jp">φ</span>
             <span className="page1-text">{formatRawVal(r?.lowerDiameter)}</span>
@@ -1812,8 +2300,9 @@ export const createBlocks = (
   if (results && results.length > 0) {
     blocks.push({
       id: "c4",
+      ptValue: 40,
       node: (
-        <section className="pt-[20px]">
+        <section className="pt-[40px]">
           <h2 className="page1-title">
             <span className="page1-number">{3 + sectionCounter++}.</span>
             <span className="page1-text tracking-[0.1em] jp">

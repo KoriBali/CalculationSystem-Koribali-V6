@@ -81,9 +81,10 @@ function paginateA4({ blocks, measureRef, ptValue, pageHeader }) {
     // Skip blocks that have no measured DOM node
     if (h === undefined) return;
 
-    // First block on a page gets a top padding discount (ptValue)
+    // First block on a page gets a top padding discount (block.ptValue overrides default ptValue)
+    const blockPtDiscount = block.ptValue ?? ptValue;
     const isFirstBlockInPage = currentPage.length === 0;
-    let effectiveHeight = isFirstBlockInPage ? h - ptValue : h;
+    let effectiveHeight = isFirstBlockInPage ? h - blockPtDiscount : h;
 
     // If block doesn't fit on a non-empty page, flush current page and start a new one
     if (
@@ -101,7 +102,7 @@ function paginateA4({ blocks, measureRef, ptValue, pageHeader }) {
       pageNum++;
 
       // Recalculate discount since this block is now first on the new page
-      effectiveHeight = h - ptValue;
+      effectiveHeight = h - blockPtDiscount;
     }
 
     currentPage.push(block.node);

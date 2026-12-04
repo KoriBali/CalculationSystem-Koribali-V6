@@ -19,7 +19,7 @@ export const ConfirmDeleteModal = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="w-full max-w-xs sm:max-w-md bg-white border border-gray-200 rounded-xl sm:rounded-2xl shadow-xl p-4 sm:p-8"
+        className="w-full max-w-xs sm:max-w-md bg-white border border-gray-200 rounded-md shadow-xl p-4 sm:p-8"
       >
         {/* Danger icon */}
         <div className="mx-auto mb-3 flex items-center justify-center w-10 h-10 sm:w-16 sm:h-16 bg-red-100 rounded-full">
@@ -46,7 +46,7 @@ export const ConfirmDeleteModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded-md sm:rounded-lg hover:bg-slate-200 cursor-pointer transition-colors"
+            className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 rounded hover:bg-slate-200 cursor-pointer transition-colors"
           >
             Cancel
           </button>
@@ -58,7 +58,7 @@ export const ConfirmDeleteModal = ({
               await onConfirm();
               onClose();
             }}
-            className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-red-500 text-white rounded-md sm:rounded-lg hover:bg-red-600 cursor-pointer transition-colors"
+            className="flex-1 py-2 sm:py-3 font-bold text-xs sm:text-sm bg-red-500 text-white rounded hover:bg-red-600 cursor-pointer transition-colors"
           >
             Delete
           </button>
