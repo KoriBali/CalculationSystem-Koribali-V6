@@ -3886,6 +3886,7 @@ export default function StructuralPage() {
                         ohwForm.ohwErrors?.[wire.id] ||
                         ohwForm.ohwErrors?.[String(idx + 1)] ||
                         {};
+                      const showOhwRequired = !isStandard || isOhwPopulated(wire);
 
                       return (
                         <div
@@ -3956,10 +3957,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Overhead Wire Name"
                               >
-                                OHW Name{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                OHW Name
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <input
                                 id={`ohw-${wire.idOhw || wire.id || idx + 1}-name`}
@@ -3993,10 +3999,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Weight"
                               >
-                                Weight{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Weight
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4035,10 +4046,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Diameter"
                               >
-                                Diameter{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Diameter
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4077,10 +4093,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Height"
                               >
-                                Height{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Height
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4119,10 +4140,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Span"
                               >
-                                Span{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Span
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4161,10 +4187,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Sagging Ratio"
                               >
-                                Sagging Ratio{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Sagging Ratio
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4203,10 +4234,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="nnC"
                               >
-                                nnC{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                nnC
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <input
                                 id={`ohw-${wire.idOhw || wire.id || idx + 1}-nnC`}
@@ -4240,10 +4276,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Fix Angle"
                               >
-                                Fix Angle{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Fix Angle
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
@@ -4282,10 +4323,15 @@ export default function StructuralPage() {
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
                                 title="Vertical Angle"
                               >
-                                Vertical Angle{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
+                                Vertical Angle
+                                {showOhwRequired && (
+                                  <>
+                                    {" "}
+                                    <span className="text-red-500 font-semibold">
+                                      *
+                                    </span>
+                                  </>
+                                )}
                               </label>
                               <div className="relative">
                                 <input
