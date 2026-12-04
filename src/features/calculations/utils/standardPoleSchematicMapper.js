@@ -6,6 +6,7 @@
  */
 
 import STANDARD_POLE_DATA from "../data/specStandardPole.json";
+import { isOhwPopulated } from "./requestPayloadMapper";
 
 // Supported standard pole types for schematic generation
 export const SUPPORTED_SCHEMATIC_POLE_TYPES = [
@@ -70,15 +71,7 @@ export function mapSchematicOverheadWires(rawList) {
   if (!Array.isArray(rawList) || rawList.length === 0) return [];
 
   return rawList
-    .filter(
-      (w) =>
-        w &&
-        (w.name ||
-          w.zHeight != null ||
-          w.elevationM != null ||
-          w.diameter != null ||
-          w.weight != null),
-    )
+    .filter(isOhwPopulated)
     .map((w, idx) => {
       const rawZ = Number(
         w.zHeight ??

@@ -11,6 +11,7 @@ import { TaperTypeSchema } from "../../schemas/pole/standard/TaperTypeSchema";
 import { StandardDirectObjectSchema } from "../../schemas/pole/standard/StandardDirectObjectSchema";
 
 import STANDARD_POLE_DATA from "../../data/specStandardPole.json";
+import { isOhwPopulated } from "../../utils/requestPayloadMapper";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 const findDuplicateNameIndices = (items = []) => {
@@ -545,8 +546,11 @@ export async function validatePoleForm({
     let hasOhwYupError = false;
     let hasOhwDupName = false;
 
+    // Di mode Standard, semua 4 slot OHW tampil tapi bersifat optional:
+    // slot yang dibiarkan kosong dilewati tanpa error; slot yang mulai diisi tetap divalidasi penuh.
     await Promise.all(
       wiresToValidate.map(async (ohw, index) => {
+        if (isStandard && !isOhwPopulated(ohw)) return;
         const { isValid, errors } = await validateWithYup(
           OverheadWireSchema,
           ohw,
@@ -562,8 +566,12 @@ export async function validatePoleForm({
       }),
     );
 
-    // Validasi nama Overhead Wire harus unik
-    const dupOhwIndices = findDuplicateNameIndices(wiresToValidate);
+    // Validasi nama Overhead Wire harus unik (abaikan slot kosong di mode Standard)
+    const dupOhwIndices = findDuplicateNameIndices(
+      wiresToValidate.map((ohw) =>
+        isStandard && !isOhwPopulated(ohw) ? { name: "" } : ohw,
+      ),
+    );
     dupOhwIndices.forEach((index) => {
       hasOhwError = true;
       hasOhwDupName = true;
@@ -723,7 +731,7 @@ export async function validatePoleForm({
     isValid: true,
     resolvedPoles: sanitizedPoles,
     resolvedDirectObjects: resolved.directObjects,
-    resolvedOverheadWires: resolved.overheadWires,
+    resolvedOverheadWires: (resolved.overheadWires || []).filter(isOhwPopulated),
     resolvedArms: resolved.arms,
   };
 }

@@ -458,21 +458,26 @@ export const createBlocks = (
       ? officialReport.overhead_wires
       : []);
 
+  const hasOhwFieldVal = (v) =>
+    v !== undefined && v !== null && String(v).trim() !== "";
+
   const ohwSpecRows = rawOhwSource.filter(
     (w) =>
       w &&
-      (w.name ||
-        w.wireName ||
-        w.wire_name ||
-        w.span != null ||
-        w.spanLengthM != null ||
-        w.span_length_m != null ||
-        w.diameter != null ||
-        w.diameterMm != null ||
-        w.diameter_mm != null ||
-        w.weight != null ||
-        w.massPerLengthKgM != null ||
-        w.mass_per_length_kg_m != null),
+      [
+        w.name,
+        w.wireName,
+        w.wire_name,
+        w.span,
+        w.spanLengthM,
+        w.span_length_m,
+        w.diameter,
+        w.diameterMm,
+        w.diameter_mm,
+        w.weight,
+        w.massPerLengthKgM,
+        w.mass_per_length_kg_m,
+      ].some(hasOhwFieldVal),
   );
 
   const hasOverheadWires = ohwSpecRows.length > 0;

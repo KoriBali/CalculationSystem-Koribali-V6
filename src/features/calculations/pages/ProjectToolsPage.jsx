@@ -803,9 +803,21 @@ export default function ProjectToolsPage() {
           "lighting-project_arms",
           JSON.stringify(resolvedArms),
         );
+        const defaultBlankOhws = Array.from({ length: 4 }, (_, i) => ({
+          idOhw: String(i + 1),
+          name: "",
+          weight: "",
+          diameter: "",
+          zHeight: "",
+          span: "",
+          saggingRatio: "",
+          nnC: "1",
+          fixAngle: "0",
+          verticalAngle: "0",
+        }));
         sessionStorage.setItem(
           "lighting-project_overheadWires",
-          JSON.stringify([]),
+          JSON.stringify(defaultBlankOhws),
         );
         sessionStorage.setItem(
           "lighting-project_poleConfig",

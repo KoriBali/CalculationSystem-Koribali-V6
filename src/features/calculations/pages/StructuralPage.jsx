@@ -81,6 +81,7 @@ import {
   isStructuralCalculationNG,
   buildReportCoverFromProjectInfo,
 } from "../services/salesforceProjectService";
+import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
   useSchematicBridge,
   DEFAULT_SCHEMATIC_URL,
@@ -150,6 +151,22 @@ function AccordionBody({ isOpen, locked = false, children }) {
     </div>
   );
 }
+
+const createEmptyOhwSlot = (index) => ({
+  idOhw: String(index + 1),
+  name: "",
+  weight: "",
+  diameter: "",
+  zHeight: "",
+  span: "",
+  saggingRatio: "",
+  nnC: "1",
+  fixAngle: "0",
+  verticalAngle: "0",
+});
+
+const createBlankStandardOhws = () =>
+  Array.from({ length: 4 }, (_, i) => createEmptyOhwSlot(i));
 
 // Reusable counter badge + instant auto-generate count input (no OK button)
 function QuickCountControl({
@@ -1037,9 +1054,9 @@ export default function StructuralPage() {
         }
       }
 
-      // 5. Overhead Wires
+      // 5. Overhead Wires (di mode Standard, slot OHW kosong bersifat optional)
       const currentOhw = ohwForm.overheadWires || [];
-      if (currentOhw.length > 0) return true;
+      if (currentOhw.some(isOhwPopulated)) return true;
 
       return false;
     } catch {
@@ -1378,7 +1395,7 @@ export default function StructuralPage() {
       armForm.setArms(JSON.parse(JSON.stringify(standardPreset.arms)));
     }
     if (standardPreset.overheadWires) {
-      ohwForm.setOverheadWires([]);
+      ohwForm.setOverheadWires(createBlankStandardOhws());
     }
     if (standardPreset.poleConfig) {
       poleConfigForm.setPoleConfig(
@@ -1447,6 +1464,21 @@ export default function StructuralPage() {
       }
     }
   }, [isStandard, activeGroundPosition, isUnderGL]);
+
+  // Khusus mode Standard: selalu tampilkan seluruh 4 slot input Overhead Wire (optional, boleh kosong)
+  useEffect(() => {
+    if (!isStandard) return;
+    const current = Array.isArray(ohwForm.overheadWires)
+      ? ohwForm.overheadWires
+      : [];
+    if (current.length < 4) {
+      const padded = [...current];
+      for (let i = current.length; i < 4; i++) {
+        padded.push(createEmptyOhwSlot(i));
+      }
+      ohwForm.setOverheadWires(padded);
+    }
+  }, [isStandard, ohwForm.overheadWires]);
 
   // ─── QUICK SET & CLIPBOARD HANDLERS ────────────────────────────────────────
   // 1. Poles (minimum 1 pole required — cannot be set to 0)
@@ -1790,20 +1822,22 @@ export default function StructuralPage() {
     });
   };
   const handleResetOhw = (idx) => {
+    const targetOhw = ohwForm.overheadWires?.[idx];
+    const ohwId = targetOhw?.idOhw || targetOhw?.id || String(idx + 1);
     ohwForm.setOverheadWires((prev) => {
       const next = [...prev];
       next[idx] = {
-        idOhw: next[idx].idOhw,
-        name: "",
-        weight: "",
-        diameter: "",
-        zHeight: "",
-        span: "",
-        saggingRatio: "",
-        nnC: "1",
-        fixAngle: "0",
-        verticalAngle: "0",
+        ...createEmptyOhwSlot(idx),
+        idOhw: next[idx]?.idOhw || String(idx + 1),
       };
+      return next;
+    });
+    ohwForm.setOhwErrors?.((prev) => {
+      if (!prev) return {};
+      const next = { ...prev };
+      delete next[ohwId];
+      delete next[String(idx + 1)];
+      delete next[idx];
       return next;
     });
   };
@@ -3812,20 +3846,23 @@ export default function StructuralPage() {
                       </h3>
                     </div>
                     <p className="text-xs md:text-sm text-gray-500 mt-0.5">
-                      Configure up to 4 Overhead Wires with their respective
-                      specifications.
+                      {isStandard
+                        ? "Optional: fill in up to 4 Overhead Wires (leave blank if unused)."
+                        : "Configure up to 4 Overhead Wires with their respective specifications."}
                     </p>
                   </div>
 
-                  <QuickCountControl
-                    count={ohwForm.overheadWires.length}
-                    min={0}
-                    max={4}
-                    label="Overhead Wires"
-                    onSetCount={handleSetOhwCount}
-                    placeholder="Enter wire count (0–4)"
-                    inputWidthClass="w-52"
-                  />
+                  {!isStandard && (
+                    <QuickCountControl
+                      count={ohwForm.overheadWires.length}
+                      min={0}
+                      max={4}
+                      label="Overhead Wires"
+                      onSetCount={handleSetOhwCount}
+                      placeholder="Enter wire count (0–4)"
+                      inputWidthClass="w-52"
+                    />
+                  )}
                 </div>
 
                 {ohwForm.overheadWires.length === 0 ? (
@@ -3886,18 +3923,20 @@ export default function StructuralPage() {
                               >
                                 Reset
                               </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  requestDelete("Overhead Wire", () =>
-                                    handleDeleteOhw(idx),
-                                  )
-                                }
-                                className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
-                                title="Delete Overhead Wire"
-                              >
-                                Delete
-                              </button>
+                              {!isStandard && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestDelete("Overhead Wire", () =>
+                                      handleDeleteOhw(idx),
+                                    )
+                                  }
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  title="Delete Overhead Wire"
+                                >
+                                  Delete
+                                </button>
+                              )}
                             </div>
                           </div>
 

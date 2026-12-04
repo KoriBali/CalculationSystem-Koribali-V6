@@ -914,10 +914,41 @@ export const mapCalculationDirectObjects = (rawList, isOldJil = false) => {
  * - fixedAngleDeg: number | null
  * - verticalAngleDeg: number | null
  */
+const hasNonEmptyOhwValue = (v) =>
+  v !== undefined && v !== null && String(v).trim() !== "";
+
+/**
+ * Mengembalikan true jika slot Overhead Wire memiliki minimal satu input utama
+ * yang diisi user (slot kosong/optional di mode Standard mengembalikan false).
+ */
+export const isOhwPopulated = (w) => {
+  if (!w || typeof w !== "object") return false;
+  return [
+    w.name,
+    w.wireName,
+    w.wire_name,
+    w.weight,
+    w.massPerLengthKgM,
+    w.mass_per_length_kg_m,
+    w.tension,
+    w.diameter,
+    w.diameterMm,
+    w.diameter_mm,
+    w.zHeight,
+    w.elevationM,
+    w.span,
+    w.spanLengthM,
+    w.span_length_m,
+    w.saggingRatio,
+    w.sagRatioPercent,
+    w.sag_ratio_percent,
+  ].some(hasNonEmptyOhwValue);
+};
+
 export const mapCalculationOverheadWires = (rawList) => {
   if (!Array.isArray(rawList) || rawList.length === 0) return [];
   return rawList
-    .filter((w) => w && (w.name || w.weight != null || w.tension != null || w.diameter != null))
+    .filter(isOhwPopulated)
     .map((w, idx) => {
       const rawH = Number(w.zHeight ?? w.elevationM ?? 0);
       const elevationM = rawH > 10 ? rawH / 1000 : rawH;
