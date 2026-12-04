@@ -168,7 +168,7 @@ const createEmptyOhwSlot = (index) => ({
 const createBlankStandardOhws = () =>
   Array.from({ length: 4 }, (_, i) => createEmptyOhwSlot(i));
 
-// Reusable counter badge + instant auto-generate count input (no OK button)
+// Reusable counter badge + Enter/blur-to-generate count input (no OK button)
 function QuickCountControl({
   count,
   max,
@@ -181,32 +181,35 @@ function QuickCountControl({
   showInput = true,
 }) {
   const [inputVal, setInputVal] = useState(count > 0 ? String(count) : "");
-  const reduceTimerRef = useRef(null);
+  const skipNextBlurRef = useRef(false);
 
   useEffect(() => {
     setInputVal(count > 0 ? String(count) : "");
   }, [count]);
 
-  useEffect(() => {
-    return () => {
-      if (reduceTimerRef.current) clearTimeout(reduceTimerRef.current);
-    };
-  }, []);
-
   const handleInputChange = (e) => {
+    skipNextBlurRef.current = false;
     const raw = e.target.value;
-    if (reduceTimerRef.current) {
-      clearTimeout(reduceTimerRef.current);
-      reduceTimerRef.current = null;
-    }
-
     if (raw === "") {
       setInputVal("");
       return;
     }
+    if (!/^\d+$/.test(raw)) return;
+    setInputVal(raw);
+  };
 
-    const parsed = parseInt(raw, 10);
-    if (Number.isNaN(parsed) || parsed < 0) return;
+  const applyCount = () => {
+    const trimmed = inputVal.trim();
+    if (trimmed === "") {
+      setInputVal(count > 0 ? String(count) : "");
+      return;
+    }
+
+    const parsed = parseInt(trimmed, 10);
+    if (Number.isNaN(parsed) || parsed < 0) {
+      setInputVal(count > 0 ? String(count) : "");
+      return;
+    }
 
     if (parsed < min) {
       onInvalidMin?.();
@@ -215,28 +218,40 @@ function QuickCountControl({
     }
 
     const clamped = Math.min(parsed, max);
+    if (clamped === count) {
+      setInputVal(count > 0 ? String(count) : "");
+      return;
+    }
+
     setInputVal(String(clamped));
 
-    if (clamped === count) return;
-
-    const revertInput = () => setInputVal(count > 0 ? String(count) : "");
-
-    if (clamped > count) {
-      onSetCount(clamped, revertInput);
-      return;
-    }
-
-    // Jika max >= 10 dan user baru mengetik "1" (mungkin hendak mengetik "10"),
-    // beri jeda singkat sebelum memunculkan modal konfirmasi pengurangan.
-    if (max >= 10 && raw === "1") {
-      reduceTimerRef.current = setTimeout(() => {
-        onSetCount(clamped, revertInput);
-        reduceTimerRef.current = null;
-      }, 450);
-      return;
-    }
+    const revertInput = () => {
+      skipNextBlurRef.current = false;
+      setInputVal(count > 0 ? String(count) : "");
+    };
 
     onSetCount(clamped, revertInput);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      skipNextBlurRef.current = true;
+      applyCount();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      skipNextBlurRef.current = true;
+      setInputVal(count > 0 ? String(count) : "");
+      e.currentTarget.blur();
+    }
+  };
+
+  const handleBlur = () => {
+    if (skipNextBlurRef.current) {
+      skipNextBlurRef.current = false;
+      return;
+    }
+    applyCount();
   };
 
   return (
@@ -266,11 +281,12 @@ function QuickCountControl({
           max={max}
           value={inputVal}
           onChange={handleInputChange}
-          onBlur={() => {
-            if (inputVal === "") {
-              setInputVal(count > 0 ? String(count) : "");
-            }
+          onKeyDown={handleKeyDown}
+          onFocus={() => {
+            skipNextBlurRef.current = false;
           }}
+          onBlur={handleBlur}
+          title="Press Enter or click outside to apply"
           placeholder={placeholder}
           className={`${inputWidthClass} h-9 px-3.5 text-sm border border-slate-300 rounded outline-none transition-all text-slate-900 placeholder:text-slate-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] bg-white`}
         />
