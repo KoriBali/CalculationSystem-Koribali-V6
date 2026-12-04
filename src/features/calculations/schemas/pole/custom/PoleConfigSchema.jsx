@@ -10,6 +10,11 @@ export const PoleConfigSchema = (condition = {}) => {
     condition?.groundPosition === "embedment" ||
     (condition?.baseplateEnabled === false && condition?.installationPole !== "baseplate");
 
+  const isUnderGLCondition =
+    !isEmbedment &&
+    (condition?.groundPosition === "under_gl" ||
+      condition?.groundPosition === "underGL");
+
   return yup.object({
     // ===== lowestHeight: gabungan underGL & upperGL (baseplate mode) =====
     lowestHeight: yup
@@ -17,13 +22,21 @@ export const PoleConfigSchema = (condition = {}) => {
       .transform(toNumber)
       .typeError("Must be a number")
       .required("Required field")
+      .when([], {
+        is: () => isUnderGLCondition,
+        then: (schema) =>
+          schema
+            .min(-300, "Must be between -1 and -300 mm")
+            .max(-1, "Must be between -1 and -300 mm"),
+      })
       .when("groundPosition", {
         is: "underGL",
         then: (schema) =>
           !isEmbedment
             ? schema
                 .required("Required field")
-                .lessThan(0, "Value must be less than 0")
+                .min(-300, "Must be between -1 and -300 mm")
+                .max(-1, "Must be between -1 and -300 mm")
             : schema.notRequired(),
       })
       .when("groundPosition", {

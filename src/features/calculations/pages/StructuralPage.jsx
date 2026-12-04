@@ -2539,7 +2539,7 @@ export default function StructuralPage() {
                       Lowest Height Position
                     </h3>
                   </div>
-                  {isStandard && isLowestHeightModified && (
+                  {isStandard && !isOnGL && isLowestHeightModified && (
                     <button
                       type="button"
                       onClick={handleResetLowestHeight}
@@ -2565,13 +2565,34 @@ export default function StructuralPage() {
                     <input
                       id="lowestHeight"
                       type="number"
+                      disabled={isOnGL}
+                      readOnly={isOnGL}
+                      min={isUnderGL ? -300 : undefined}
+                      max={isUnderGL ? -1 : undefined}
                       placeholder={isUnderGL ? "-300" : "0"}
-                      value={poleConfigForm.poleConfig?.lowestHeight ?? ""}
+                      value={
+                        isOnGL
+                          ? "0"
+                          : (poleConfigForm.poleConfig?.lowestHeight ?? "")
+                      }
                       onChange={(e) => {
+                        if (isOnGL) return;
                         const val = e.target.value;
                         poleConfigForm.updatePoleConfig({
                           lowestHeight: val,
                         });
+                        if (isUnderGL) {
+                          if (val !== "" && val !== "-") {
+                            const num = Number(val);
+                            if (!Number.isNaN(num) && (num > -1 || num < -300)) {
+                              poleConfigForm.setPoleConfigErrors((prev) => ({
+                                ...prev,
+                                lowestHeight: "Must be between -1 and -300 mm",
+                              }));
+                              return;
+                            }
+                          }
+                        }
                         if (poleConfigForm.poleConfigErrors?.lowestHeight) {
                           poleConfigForm.setPoleConfigErrors((prev) => {
                             const next = { ...prev };
@@ -2580,8 +2601,8 @@ export default function StructuralPage() {
                           });
                         }
                       }}
-                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                        poleConfigForm.poleConfigErrors?.lowestHeight
+                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 disabled:cursor-not-allowed ${
+                        !isOnGL && poleConfigForm.poleConfigErrors?.lowestHeight
                           ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
                           : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
                       }`}
@@ -2591,7 +2612,7 @@ export default function StructuralPage() {
                     </span>
                   </div>
 
-                  {poleConfigForm.poleConfigErrors?.lowestHeight && (
+                  {!isOnGL && poleConfigForm.poleConfigErrors?.lowestHeight && (
                     <p className="text-[11px] text-red-500 mt-1">
                       *{poleConfigForm.poleConfigErrors.lowestHeight}
                     </p>
