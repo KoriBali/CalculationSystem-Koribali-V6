@@ -826,7 +826,7 @@ export default function StructuralPage() {
           historyNo: sf?.historyNo || "",
           requestSubject: sf?.projectName || "",
           reportNumber: sfReportNumber,
-          title1: sf?.projectName || "",
+          title1: "",
           date: getTodayLocalIsoDate(),
         };
       }
@@ -922,15 +922,21 @@ export default function StructuralPage() {
     salesforceFocusTimersRef.current.push(scrollTimer, highlightTimer);
   }, [location.state?.focusSalesforce, location.pathname, navigate]);
 
-  const handleFetchProject = async ({ projectNo, historyNo }) => {
+  const handleFetchProject = async ({
+    projectNo,
+    historyNo,
+    preserveExistingOnError = false,
+  }) => {
     if (isSavedToDb) return false;
     setIsFetchingProject(true);
     setProjectFetchError("");
     try {
       const res = await fetchSalesforceProject({ projectNo, historyNo });
       if (!res?.found) {
-        setProjectInfo(null);
-        setIsSavedToDb(false);
+        if (!preserveExistingOnError) {
+          setProjectInfo(null);
+          setIsSavedToDb(false);
+        }
         setProjectFetchError(
           res?.message ||
             "Project data not found for the entered Project No and History No.",
@@ -945,16 +951,18 @@ export default function StructuralPage() {
         (fetchedProjectNo && fetchedHistoryNo
           ? `${fetchedProjectNo}-${fetchedHistoryNo}`
           : fetchedProjectNo || "");
-      setCoverInput((prev) => ({
-        ...prev,
+      setCoverInput({
+        ...EMPTY_COVER_INPUT,
         projectNo: fetchedProjectNo,
         historyNo: fetchedHistoryNo,
         requestSubject: res.data.projectName || "",
         reportNumber: fetchedReportNumber,
-        title1: res.data.projectName || "",
+        recipient: "",
+        title1: "",
         title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
+        title3: "",
         date: getTodayLocalIsoDate(),
-      }));
+      });
       setIsSavedToDb(false);
       setProjectFetchError("");
       return true;
@@ -5598,7 +5606,7 @@ export default function StructuralPage() {
             calculationKey={calculation.calculationKey}
           />
 
-          {/* ── PROJECT INFORMATION & REPORT COVER CARD (Always visible below results) ── */}
+          {/* ── SALESFORCE DATA CARD (Always visible below results) ── */}
           <ProjectInformationCard
             sectionRef={projectInfoRef}
             projectInfo={projectInfo}
@@ -5611,6 +5619,7 @@ export default function StructuralPage() {
             onChangeField={handleChangeProjectField}
             onChangeCoverField={handleChangeCoverField}
             onClearProject={handleClearProject}
+            onClearFetchError={() => setProjectFetchError("")}
           />
 
           {/* ── ACTION BUTTON SECTION: Generate Report ── */}
