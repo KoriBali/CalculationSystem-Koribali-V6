@@ -80,6 +80,7 @@ import {
   fetchSalesforceProject,
   isStructuralCalculationNG,
   buildReportCoverFromProjectInfo,
+  getTodayLocalIsoDate,
 } from "../services/salesforceProjectService";
 import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
@@ -775,9 +776,22 @@ export default function StructuralPage() {
 
   // ─── 4. SALESFORCE PROJECT INFORMATION & REPORT GENERATION ─────────────────
   const report = useReport(projectType);
-  const salesforceActionRef = useRef(null);
   const projectInfoRef = useRef(null);
-  const [highlightSalesforceBtn, setHighlightSalesforceBtn] = useState(false);
+  const [highlightSalesforceCard, setHighlightSalesforceCard] = useState(false);
+
+  const EMPTY_COVER_INPUT = useMemo(
+    () => ({
+      projectNo: "",
+      historyNo: "",
+      requestSubject: "",
+      recipient: "",
+      title1: "",
+      title2: "",
+      title3: "",
+      date: "",
+    }),
+    [],
+  );
 
   const [projectInfo, setProjectInfo] = useState(() => {
     try {
@@ -789,13 +803,29 @@ export default function StructuralPage() {
       return null;
     }
   });
-  const [showProjectInfoCard, setShowProjectInfoCard] = useState(() => {
+  const [coverInput, setCoverInput] = useState(() => {
     try {
-      return Boolean(
-        sessionStorage.getItem(`${projectType}_salesforceProjectInfo`),
+      const savedCover = sessionStorage.getItem(`${projectType}_coverInput`);
+      if (savedCover) {
+        return { ...EMPTY_COVER_INPUT, ...JSON.parse(savedCover) };
+      }
+      const savedSf = sessionStorage.getItem(
+        `${projectType}_salesforceProjectInfo`,
       );
+      if (savedSf) {
+        const sf = JSON.parse(savedSf);
+        return {
+          ...EMPTY_COVER_INPUT,
+          projectNo: sf?.projectNo || "",
+          historyNo: sf?.historyNo || "",
+          requestSubject: sf?.projectName || "",
+          title1: sf?.projectName || "",
+          date: getTodayLocalIsoDate(),
+        };
+      }
+      return EMPTY_COVER_INPUT;
     } catch {
-      return false;
+      return EMPTY_COVER_INPUT;
     }
   });
   const [isSavedToDb, setIsSavedToDb] = useState(() => {
@@ -817,7 +847,7 @@ export default function StructuralPage() {
     [calculation.results, calculation.displayResult],
   );
 
-  // Sinkronkan state Project Information & status Save ke sessionStorage
+  // Sinkronkan state Project Information, Cover Input & status Save ke sessionStorage
   useEffect(() => {
     try {
       if (projectInfo) {
@@ -829,24 +859,36 @@ export default function StructuralPage() {
         sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
       }
       sessionStorage.setItem(
+        `${projectType}_coverInput`,
+        JSON.stringify(coverInput),
+      );
+      sessionStorage.setItem(
         `${projectType}_salesforceProjectSaved`,
         isSavedToDb ? "true" : "false",
       );
     } catch {}
-  }, [projectType, projectInfo, isSavedToDb]);
+  }, [projectType, projectInfo, coverInput, isSavedToDb]);
 
-  const handleOpenProjectInfo = () => {
-    setShowProjectInfoCard(true);
-    setTimeout(() => {
-      projectInfoRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 60);
-  };
+  // Sinkronkan Line 2 (OK/NG) otomatis jika hasil kalkulasi berubah dan Line 2 masih memakai nilai otomatis
+  useEffect(() => {
+    if (!projectInfo?.requestId || isSavedToDb) return;
+    setCoverInput((prev) => {
+      if (
+        prev.title2 === "強度検討" ||
+        prev.title2 === "【強度 N.G】" ||
+        prev.title2 === ""
+      ) {
+        const nextTitle2 = isCalculationNG ? "【強度 N.G】" : "強度検討";
+        if (prev.title2 !== nextTitle2) {
+          return { ...prev, title2: nextTitle2 };
+        }
+      }
+      return prev;
+    });
+  }, [isCalculationNG, projectInfo?.requestId, isSavedToDb]);
 
   // Saat user diarahkan dari Report page (karena belum Get Salesforce Data),
-  // otomatis buka kartu Salesforce Data dan scroll tepat ke tombol Get Salesforce Data.
+  // otomatis scroll tepat ke section Salesforce Data & highlight tombolnya.
   const salesforceFocusTimersRef = useRef([]);
   useEffect(() => {
     return () => {
@@ -856,20 +898,18 @@ export default function StructuralPage() {
 
   useEffect(() => {
     if (!location.state?.focusSalesforce) return;
-    setShowProjectInfoCard(true);
-    setHighlightSalesforceBtn(true);
+    setHighlightSalesforceCard(true);
     navigate(location.pathname, { replace: true, state: null });
 
     const scrollTimer = setTimeout(() => {
-      const target = salesforceActionRef.current || projectInfoRef.current;
-      target?.scrollIntoView({
+      projectInfoRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "start",
       });
     }, 150);
 
     const highlightTimer = setTimeout(() => {
-      setHighlightSalesforceBtn(false);
+      setHighlightSalesforceCard(false);
     }, 2400);
 
     salesforceFocusTimersRef.current.push(scrollTimer, highlightTimer);
@@ -891,6 +931,15 @@ export default function StructuralPage() {
         return false;
       }
       setProjectInfo(res.data);
+      setCoverInput((prev) => ({
+        ...prev,
+        projectNo: res.data.projectNo || projectNo,
+        historyNo: res.data.historyNo || historyNo,
+        requestSubject: res.data.projectName || "",
+        title1: res.data.projectName || "",
+        title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
+        date: getTodayLocalIsoDate(),
+      }));
       setIsSavedToDb(false);
       setProjectFetchError("");
       return true;
@@ -916,14 +965,21 @@ export default function StructuralPage() {
     setProjectInfo((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
+  const handleChangeCoverField = (field, value) => {
+    if (isSavedToDb) return;
+    setCoverInput((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleClearProject = () => {
     if (isSavedToDb) return;
     setProjectInfo(null);
+    setCoverInput(EMPTY_COVER_INPUT);
     setIsSavedToDb(false);
     setProjectFetchError("");
     try {
       sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
       sessionStorage.removeItem(`${projectType}_salesforceProjectSaved`);
+      sessionStorage.removeItem(`${projectType}_coverInput`);
     } catch {}
   };
 
@@ -935,12 +991,11 @@ export default function StructuralPage() {
       setShowCalcRequiredModal(true);
       return;
     }
-    const coverOverride = projectInfo
-      ? buildReportCoverFromProjectInfo(projectInfo, {
-          isNG: isCalculationNG,
-          isSavedToDb,
-        })
-      : null;
+    const coverOverride = buildReportCoverFromProjectInfo(projectInfo, {
+      isNG: isCalculationNG,
+      isSavedToDb,
+      coverInput,
+    });
 
     await report.makeReport({
       isCalculated: true,
@@ -5518,51 +5573,23 @@ export default function StructuralPage() {
             calculationKey={calculation.calculationKey}
           />
 
-          {/* ── ACTION BUTTONS SECTION: Get Salesforce Data & Generate Report ── */}
-          <div
-            ref={salesforceActionRef}
-            id="get-salesforce-data-section"
-            className="flex flex-wrap items-center justify-end gap-3 scroll-mt-24"
-          >
-            <button
-              type="button"
-              onClick={handleOpenProjectInfo}
-              className={`px-5 py-2.5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-all flex items-center gap-2 cursor-pointer ${
-                highlightSalesforceBtn
-                  ? "ring-2 !ring-[#3399cc] bg-[#e6f3fb] shadow-md"
-                  : ""
-              }`}
-              title={
-                projectInfo
-                  ? isSavedToDb
-                    ? `Submitted & locked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo}`
-                    : `Linked to Salesforce ${projectInfo.projectNo}-${projectInfo.historyNo} (click to view/edit)`
-                  : "Get project data from Salesforce"
-              }
-            >
-              {projectInfo ? (
-                <>
-                  {isSavedToDb ? (
-                    <Lock className="w-4 h-4 text-[#0d3b66] shrink-0" />
-                  ) : (
-                    <Check className="w-4 h-4 text-[#0d3b66] shrink-0" />
-                  )}
-                  <span>
-                    Salesforce:{" "}
-                    <span className="font-semibold">
-                      {projectInfo.projectNo}
-                      {projectInfo.historyNo ? `-${projectInfo.historyNo}` : ""}
-                    </span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Database className="w-4 h-4 text-[#0d3b66] shrink-0" />
-                  <span>Get Salesforce Data</span>
-                </>
-              )}
-            </button>
+          {/* ── PROJECT INFORMATION & REPORT COVER CARD (Always visible below results) ── */}
+          <ProjectInformationCard
+            sectionRef={projectInfoRef}
+            projectInfo={projectInfo}
+            coverInput={coverInput}
+            isFetching={isFetchingProject}
+            fetchError={projectFetchError}
+            isSavedToDb={isSavedToDb}
+            highlight={highlightSalesforceCard}
+            onFetchProject={handleFetchProject}
+            onChangeField={handleChangeProjectField}
+            onChangeCoverField={handleChangeCoverField}
+            onClearProject={handleClearProject}
+          />
 
+          {/* ── ACTION BUTTON SECTION: Generate Report ── */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={handleGenerateReport}
@@ -5596,20 +5623,6 @@ export default function StructuralPage() {
               )}
             </button>
           </div>
-
-          {/* ── PROJECT INFORMATION CARD (Salesforce Lookup — Above Schematic Preview) ── */}
-          {showProjectInfoCard && (
-            <ProjectInformationCard
-              sectionRef={projectInfoRef}
-              projectInfo={projectInfo}
-              isFetching={isFetchingProject}
-              fetchError={projectFetchError}
-              isSavedToDb={isSavedToDb}
-              onFetchProject={handleFetchProject}
-              onChangeField={handleChangeProjectField}
-              onClearProject={handleClearProject}
-            />
-          )}
 
           {/* ── SCHEMATIC PREVIEW CARD ── */}
           <SchematicPreviewCard

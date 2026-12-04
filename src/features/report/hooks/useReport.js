@@ -250,6 +250,11 @@ export function useReport(paramProjectType) {
         const normalizedOverride = normalizeCover(coverOverride);
         cover = {
           ...normalizedOverride,
+          recipient: coverOverride.recipient ?? "",
+          date:
+            coverOverride.date !== undefined
+              ? coverOverride.date
+              : normalizedOverride.date,
           brandType: coverOverride.brandType === "yp" ? "yp" : "ys",
           isSavedToDb: Boolean(coverOverride.isSavedToDb),
         };
@@ -258,6 +263,7 @@ export function useReport(paramProjectType) {
           reportNumber: "",
           calculationNumber: "",
           managementCode: "",
+          recipient: "",
           title1: "",
           projectName: "",
           title2: "",

@@ -1068,6 +1068,7 @@ export function ReportView() {
         title1: pick("title1", pick("projectName", "")),
         calculationNumber: pick("calculationNumber", pick("reportNumber", "")),
         reportNumber: pick("reportNumber", pick("calculationNumber", "")),
+        recipient: pick("recipient", ""),
         companyName: pick("companyName", ""),
         date: pick("date", ""),
         managementCode: pick("managementCode", ""),
@@ -1444,6 +1445,7 @@ export function ReportView() {
         "report",
         "hasReport",
         "cover",
+        "coverInput",
         "schematic_data",
         "salesforceProjectInfo",
         "salesforceProjectSaved",
@@ -2143,11 +2145,11 @@ export function ReportView() {
                     <span className="font-medium text-slate-800">
                       Structural
                     </span>{" "}
-                    page, click{" "}
+                    page, enter your Project No. and History No., and click{" "}
                     <span className="font-medium text-slate-800">
                       Get Salesforce Data
-                    </span>
-                    , and load your Project No. and History No. first.
+                    </span>{" "}
+                    first.
                   </p>
                   <div className="flex items-center gap-3 w-full">
                     <button

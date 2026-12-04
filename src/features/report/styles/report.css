@@ -103,8 +103,11 @@
 
 .cover-row-2 {
   font-size: 16pt;
-  display: inline-block;
-  padding-left: 255px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 280px;
   padding-bottom: 1px; /* jarak kecil sebelum garis */
   border-bottom: 0.5px solid #000; /* garis halus */
   white-space: nowrap; /* supaya tidak pecah baris */

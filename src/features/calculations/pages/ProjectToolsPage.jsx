@@ -305,6 +305,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_schematic_data");
       sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
       sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
+      sessionStorage.removeItem("lighting-project_coverInput");
     } catch {}
 
     if (selectedStandard === shortCode && selectedHeight === heightKey) {
@@ -373,6 +374,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_schematic_data");
       sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
       sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
+      sessionStorage.removeItem("lighting-project_coverInput");
     } catch {}
 
     setSelectedStandard(shortCode);
@@ -986,6 +988,7 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem("lighting-project_schematic_data");
         sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
         sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
+        sessionStorage.removeItem("lighting-project_coverInput");
 
         // Clear all standard preset configurations so custom mode starts 100% fresh / blank
         clearStandardPresetData();

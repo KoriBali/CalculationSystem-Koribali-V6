@@ -36,6 +36,7 @@ export default function LightingPoleReportContent({
     cover?.projectInfo ||
       String(cover?.managementCode || "").trim() ||
       String(cover?.calculationNumber || cover?.reportNumber || "").trim() ||
+      String(cover?.recipient || "").trim() ||
       String(cover?.projectName || cover?.title1 || "").trim() ||
       String(cover?.coverTopText || cover?.title2 || "").trim() ||
       String(cover?.coverBottomText || cover?.title3 || "").trim() ||
@@ -76,7 +77,10 @@ export default function LightingPoleReportContent({
             </div>
 
             {/* Recipient */}
-            <div className="cover-row-2 ml-[10px] jp">殿</div>
+            <div className="cover-row-2 ml-[10px] jp">
+              <span>{cover?.recipient || ""}</span>
+              <span>殿</span>
+            </div>
 
             {/* Main title */}
             <h1 className="cover-title text-center jp">強 度 計 算 書</h1>

@@ -231,7 +231,7 @@ export function isStructuralCalculationNG(results = [], displayResult = null) {
 /**
  * Ambil tanggal lokal hari ini dalam format YYYY-MM-DD (menghindari pergeseran UTC).
  */
-function getTodayLocalIsoDate() {
+export function getTodayLocalIsoDate() {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -240,38 +240,81 @@ function getTodayLocalIsoDate() {
 }
 
 /**
- * Bangun object Cover Report secara otomatis dari Project Information + status OK/NG.
+ * Bangun object Cover Report dari Project Information (Salesforce) + input Cover manual + status OK/NG.
  * - No. Report  : `${projectNo}-${historyNo}` (contoh: EPJ100001-01)
- * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (default: A - S - G)
- * - Title 1     : `projectName`
- * - Title 2     : NG -> "【強度 N.G】", OK -> "強度検討"
- * - Date        : Tanggal lokal saat report di-generate (YYYY-MM-DD)
+ * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (saat linked Salesforce; default A - S - G)
+ * - Recipient   : input "To / Recipient" untuk baris `殿` di cover
+ * - Title 1     : input Line 1 (otomatis terisi Request Subject saat Get Salesforce Data)
+ * - Title 2     : input Line 2 (otomatis NG -> "【強度 N.G】", OK -> "強度検討" saat Get Salesforce Data)
+ * - Title 3     : input Line 3
+ * - Date        : input Report Date (otomatis hari ini saat Get Salesforce Data, tetap editable)
  * - Brand Type  : "ys" (/images/ys-logo.png) | "yp" (/images/yp-logo.jpg)
  */
 export function buildReportCoverFromProjectInfo(
   projectInfo,
-  { isNG = false, isSavedToDb = false } = {},
+  { isNG = false, isSavedToDb = false, coverInput = null } = {},
 ) {
-  if (!projectInfo) return null;
+  const hasSalesforce = Boolean(projectInfo?.requestId);
+  const hasCoverInput =
+    coverInput &&
+    Object.values(coverInput).some((v) => String(v || "").trim() !== "");
 
-  const projectNo = String(projectInfo.projectNo || "").trim();
-  const historyNo = String(projectInfo.historyNo || "").trim();
+  if (!projectInfo && !hasCoverInput) return null;
+
+  const projectNo = String(
+    projectInfo?.projectNo ?? coverInput?.projectNo ?? "",
+  ).trim();
+  const historyNo = String(
+    projectInfo?.historyNo ?? coverInput?.historyNo ?? "",
+  ).trim();
   const combinedReportNumber =
     projectNo && historyNo
       ? `${projectNo}-${historyNo}`
-      : projectInfo.requestNo || projectNo || historyNo || "";
+      : String(projectInfo?.requestNo || projectNo || historyNo || "").trim();
 
-  const region =
-    String(projectInfo.region || "").trim() || DEFAULT_MANAGEMENT_FIELDS.region;
-  const author =
-    String(projectInfo.author || "").trim() || DEFAULT_MANAGEMENT_FIELDS.author;
-  const responsibleDepartment =
-    String(projectInfo.responsibleDepartment || "").trim() ||
-    DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment;
-  const managementCode = `${region} - ${author} - ${responsibleDepartment}`;
+  const region = hasSalesforce
+    ? String(projectInfo?.region || "").trim() || DEFAULT_MANAGEMENT_FIELDS.region
+    : "";
+  const author = hasSalesforce
+    ? String(projectInfo?.author || "").trim() || DEFAULT_MANAGEMENT_FIELDS.author
+    : "";
+  const responsibleDepartment = hasSalesforce
+    ? String(projectInfo?.responsibleDepartment || "").trim() ||
+      DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment
+    : "";
+  const managementCode =
+    region && author && responsibleDepartment
+      ? `${region} - ${author} - ${responsibleDepartment}`
+      : "";
 
-  const title1 = String(projectInfo.projectName || "").trim();
-  const title2 = isNG ? "【強度 N.G】" : "強度検討";
+  const title1 =
+    coverInput?.title1 !== undefined
+      ? String(coverInput.title1).trim()
+      : String(projectInfo?.projectName || "").trim();
+
+  const title2 =
+    coverInput?.title2 !== undefined
+      ? String(coverInput.title2).trim()
+      : hasSalesforce
+        ? isNG
+          ? "【強度 N.G】"
+          : "強度検討"
+        : "";
+
+  const title3 =
+    coverInput?.title3 !== undefined ? String(coverInput.title3).trim() : "";
+
+  const recipient =
+    coverInput?.recipient !== undefined
+      ? String(coverInput.recipient).trim()
+      : String(projectInfo?.recipient || "").trim();
+
+  const date =
+    coverInput?.date !== undefined
+      ? String(coverInput.date).trim()
+      : hasSalesforce
+        ? getTodayLocalIsoDate()
+        : "";
 
   return {
     reportNumber: combinedReportNumber,
@@ -280,17 +323,18 @@ export function buildReportCoverFromProjectInfo(
     author,
     responsibleDepartment,
     managementCode,
+    recipient,
     title1,
     projectName: title1,
     title2,
     coverTopText: title2,
-    title3: "",
-    coverBottomText: "",
-    companyName: String(projectInfo.companyName || "").trim(),
-    date: getTodayLocalIsoDate(),
-    brandType: projectInfo.brandType === "yp" ? "yp" : "ys",
+    title3,
+    coverBottomText: title3,
+    companyName: String(projectInfo?.companyName || "").trim(),
+    date,
+    brandType: projectInfo?.brandType === "yp" ? "yp" : "ys",
     isSavedToDb: Boolean(isSavedToDb),
-    projectInfo: { ...projectInfo },
+    ...(projectInfo ? { projectInfo: { ...projectInfo } } : {}),
   };
 }
 
