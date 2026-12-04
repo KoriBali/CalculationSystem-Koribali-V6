@@ -151,22 +151,75 @@ function AccordionBody({ isOpen, locked = false, children }) {
   );
 }
 
-// Reusable counter badge + quick-set input + OK button matching Koribali visual style
+// Reusable counter badge + instant auto-generate count input (no OK button)
 function QuickCountControl({
   count,
   max,
   min = 0,
   label,
-  value,
-  onChange,
-  onConfirm,
+  onSetCount,
+  onInvalidMin,
   placeholder,
-  inputWidthClass = "w-44",
+  inputWidthClass = "w-48",
   showInput = true,
 }) {
-  const handleConfirm = () => {
-    if (String(value ?? "").trim() === "") return;
-    onConfirm();
+  const [inputVal, setInputVal] = useState(count > 0 ? String(count) : "");
+  const reduceTimerRef = useRef(null);
+
+  useEffect(() => {
+    setInputVal(count > 0 ? String(count) : "");
+  }, [count]);
+
+  useEffect(() => {
+    return () => {
+      if (reduceTimerRef.current) clearTimeout(reduceTimerRef.current);
+    };
+  }, []);
+
+  const handleInputChange = (e) => {
+    const raw = e.target.value;
+    if (reduceTimerRef.current) {
+      clearTimeout(reduceTimerRef.current);
+      reduceTimerRef.current = null;
+    }
+
+    if (raw === "") {
+      setInputVal("");
+      return;
+    }
+
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed) || parsed < 0) return;
+
+    if (parsed < min) {
+      onInvalidMin?.();
+      setInputVal(count > 0 ? String(count) : "");
+      return;
+    }
+
+    const clamped = Math.min(parsed, max);
+    setInputVal(String(clamped));
+
+    if (clamped === count) return;
+
+    const revertInput = () => setInputVal(count > 0 ? String(count) : "");
+
+    if (clamped > count) {
+      onSetCount(clamped, revertInput);
+      return;
+    }
+
+    // Jika max >= 10 dan user baru mengetik "1" (mungkin hendak mengetik "10"),
+    // beri jeda singkat sebelum memunculkan modal konfirmasi pengurangan.
+    if (max >= 10 && raw === "1") {
+      reduceTimerRef.current = setTimeout(() => {
+        onSetCount(clamped, revertInput);
+        reduceTimerRef.current = null;
+      }, 450);
+      return;
+    }
+
+    onSetCount(clamped, revertInput);
   };
 
   return (
@@ -190,30 +243,20 @@ function QuickCountControl({
       </span>
 
       {showInput && (
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min={min}
-            max={max}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleConfirm();
-              }
-            }}
-            placeholder={placeholder}
-            className={`${inputWidthClass} h-9 px-3.5 text-sm border border-slate-300 rounded outline-none transition-all text-slate-900 placeholder:text-slate-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] bg-white`}
-          />
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="h-9 px-4 rounded text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
-          >
-            OK
-          </button>
-        </div>
+        <input
+          type="number"
+          min={min}
+          max={max}
+          value={inputVal}
+          onChange={handleInputChange}
+          onBlur={() => {
+            if (inputVal === "") {
+              setInputVal(count > 0 ? String(count) : "");
+            }
+          }}
+          placeholder={placeholder}
+          className={`${inputWidthClass} h-9 px-3.5 text-sm border border-slate-300 rounded outline-none transition-all text-slate-900 placeholder:text-slate-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] bg-white`}
+        />
       )}
     </div>
   );
@@ -1407,21 +1450,19 @@ export default function StructuralPage() {
 
   // ─── QUICK SET & CLIPBOARD HANDLERS ────────────────────────────────────────
   // 1. Poles (minimum 1 pole required — cannot be set to 0)
-  const [quickPoleCount, setQuickPoleCount] = useState("");
-  const handleQuickPoleCountOk = () => {
-    const num = Number(quickPoleCount);
-    if (isNaN(num)) return;
-    if (num < 1) {
-      calculation.showToast("At least 1 pole is required.", "error");
-      return;
-    }
-    const count = Math.min(Math.max(1, num), 6);
+  const handleSetPoleCount = (targetCount, onCancel) => {
+    const count = Math.min(Math.max(1, Number(targetCount)), 6);
     const currentLength = (poleForm.poles || []).length;
     if (count < currentLength) {
-      requestReduce("poles", currentLength, count, () => {
-        poleForm.setPoles((prev) => prev.slice(0, count));
-        setQuickPoleCount("");
-      });
+      requestReduce(
+        "poles",
+        currentLength,
+        count,
+        () => {
+          poleForm.setPoles((prev) => prev.slice(0, count));
+        },
+        onCancel,
+      );
       return;
     }
     poleForm.setPoles((prev) => {
@@ -1444,7 +1485,6 @@ export default function StructuralPage() {
       }
       return current;
     });
-    setQuickPoleCount("");
   };
 
   // ── Reduce Confirmation Modal State ──
@@ -1452,9 +1492,10 @@ export default function StructuralPage() {
     open: false, // { from, to } | false
     itemName: "",
     onConfirm: null,
+    onCancel: null,
   });
-  const requestReduce = (itemName, from, to, onConfirm) => {
-    setReduceConfirm({ open: { from, to }, itemName, onConfirm });
+  const requestReduce = (itemName, from, to, onConfirm, onCancel = null) => {
+    setReduceConfirm({ open: { from, to }, itemName, onConfirm, onCancel });
   };
 
   // ── Delete Confirmation Modal State ──
@@ -1593,17 +1634,19 @@ export default function StructuralPage() {
   };
 
   // 2. Direct Objects
-  const [quickDoCount, setQuickDoCount] = useState("");
-  const handleQuickDoCountOk = () => {
-    const num = Number(quickDoCount);
-    if (isNaN(num) || num < 0) return;
-    const count = Math.min(Math.max(0, num), 10);
+  const handleSetDoCount = (targetCount, onCancel) => {
+    const count = Math.min(Math.max(0, Number(targetCount)), 10);
     const currentLength = (doForm.directObjects || []).length;
     if (count < currentLength) {
-      requestReduce("direct objects", currentLength, count, () => {
-        doForm.setDirectObjects((prev) => prev.slice(0, count));
-        setQuickDoCount("");
-      });
+      requestReduce(
+        "direct objects",
+        currentLength,
+        count,
+        () => {
+          doForm.setDirectObjects((prev) => prev.slice(0, count));
+        },
+        onCancel,
+      );
       return;
     }
     doForm.setDirectObjects((prev) => {
@@ -1626,7 +1669,6 @@ export default function StructuralPage() {
       }
       return current;
     });
-    setQuickDoCount("");
   };
 
   const [doClipboard, setDoClipboard] = useState(null);
@@ -1700,17 +1742,19 @@ export default function StructuralPage() {
   };
 
   // 3. Overhead Wires
-  const [quickOhwCount, setQuickOhwCount] = useState("");
-  const handleQuickOhwCountOk = () => {
-    const num = Number(quickOhwCount);
-    if (isNaN(num) || num < 0) return;
-    const count = Math.min(Math.max(0, num), 4);
+  const handleSetOhwCount = (targetCount, onCancel) => {
+    const count = Math.min(Math.max(0, Number(targetCount)), 4);
     const currentLength = (ohwForm.overheadWires || []).length;
     if (count < currentLength) {
-      requestReduce("overhead wires", currentLength, count, () => {
-        ohwForm.setOverheadWires((prev) => prev.slice(0, count));
-        setQuickOhwCount("");
-      });
+      requestReduce(
+        "overhead wires",
+        currentLength,
+        count,
+        () => {
+          ohwForm.setOverheadWires((prev) => prev.slice(0, count));
+        },
+        onCancel,
+      );
       return;
     }
     ohwForm.setOverheadWires((prev) => {
@@ -1733,7 +1777,6 @@ export default function StructuralPage() {
       }
       return current;
     });
-    setQuickOhwCount("");
   };
 
   const [ohwClipboard, setOhwClipboard] = useState(null);
@@ -1787,17 +1830,19 @@ export default function StructuralPage() {
   };
 
   // 4. Arms & Arm Objects
-  const [quickArmCount, setQuickArmCount] = useState("");
-  const handleQuickArmCountOk = () => {
-    const num = Number(quickArmCount);
-    if (isNaN(num) || num < 0) return;
-    const count = Math.min(Math.max(0, num), 10);
+  const handleSetArmCount = (targetCount, onCancel) => {
+    const count = Math.min(Math.max(0, Number(targetCount)), 10);
     const currentLength = (armForm.arms || []).length;
     if (count < currentLength) {
-      requestReduce("arms", currentLength, count, () => {
-        armForm.setArms((prev) => prev.slice(0, count));
-        setQuickArmCount("");
-      });
+      requestReduce(
+        "arms",
+        currentLength,
+        count,
+        () => {
+          armForm.setArms((prev) => prev.slice(0, count));
+        },
+        onCancel,
+      );
       return;
     }
     armForm.setArms((prev) => {
@@ -1823,7 +1868,6 @@ export default function StructuralPage() {
       }
       return current;
     });
-    setQuickArmCount("");
   };
 
   const [armClipboard, setArmClipboard] = useState(null);
@@ -1903,23 +1947,25 @@ export default function StructuralPage() {
   };
 
   // Quick AO count
-  const [quickAoCounts, setQuickAoCounts] = useState({});
-  const handleQuickAoCountOk = (armIdx) => {
-    const num = Number(quickAoCounts[armIdx]);
-    if (isNaN(num) || num < 0) return;
-    const count = Math.min(Math.max(0, num), 5);
+  const handleSetAoCount = (armIdx, targetCount, onCancel) => {
+    const count = Math.min(Math.max(0, Number(targetCount)), 5);
     const currentLength = (armForm.arms?.[armIdx]?.armObjects || []).length;
     if (count < currentLength) {
-      requestReduce("arm objects", currentLength, count, () => {
-        armForm.setArms((prev) => {
-          const next = [...prev];
-          const target = { ...next[armIdx] };
-          target.armObjects = (target.armObjects || []).slice(0, count);
-          next[armIdx] = target;
-          return next;
-        });
-        setQuickAoCounts((p) => ({ ...p, [armIdx]: "" }));
-      });
+      requestReduce(
+        "arm objects",
+        currentLength,
+        count,
+        () => {
+          armForm.setArms((prev) => {
+            const next = [...prev];
+            const target = { ...next[armIdx] };
+            target.armObjects = (target.armObjects || []).slice(0, count);
+            next[armIdx] = target;
+            return next;
+          });
+        },
+        onCancel,
+      );
       return;
     }
     armForm.setArms((prev) => {
@@ -1944,7 +1990,6 @@ export default function StructuralPage() {
       next[armIdx] = target;
       return next;
     });
-    setQuickAoCounts((p) => ({ ...p, [armIdx]: "" }));
   };
 
   const [aoClipboard, setAoClipboard] = useState(null);
@@ -2665,11 +2710,15 @@ export default function StructuralPage() {
                       min={1}
                       max={6}
                       label="Poles"
-                      value={quickPoleCount}
-                      onChange={setQuickPoleCount}
-                      onConfirm={handleQuickPoleCountOk}
-                      placeholder="Number of poles"
-                      inputWidthClass="w-44"
+                      onSetCount={handleSetPoleCount}
+                      onInvalidMin={() =>
+                        calculation.showToast(
+                          "At least 1 pole is required.",
+                          "error",
+                        )
+                      }
+                      placeholder="Enter pole count (1–6)"
+                      inputWidthClass="w-52"
                     />
                   )}
                 </div>
@@ -3164,8 +3213,8 @@ export default function StructuralPage() {
                     );
                   })}
 
-                  {/* Add Pole Button */}
-                  {!isStandard && poleForm.poles.length < 6 && (
+                  {/* Add Pole Button (temporarily hidden — count controlled via input above) */}
+                  {false && !isStandard && poleForm.poles.length < 6 && (
                     <button
                       type="button"
                       onClick={handleAddPole}
@@ -3233,11 +3282,9 @@ export default function StructuralPage() {
                       min={0}
                       max={10}
                       label="Objects"
-                      value={quickDoCount}
-                      onChange={setQuickDoCount}
-                      onConfirm={handleQuickDoCountOk}
-                      placeholder="Number of direct objects"
-                      inputWidthClass="w-52"
+                      onSetCount={handleSetDoCount}
+                      placeholder="Enter object count (0–10)"
+                      inputWidthClass="w-56"
                     />
                   )}
                 </div>
@@ -3696,8 +3743,8 @@ export default function StructuralPage() {
                   </div>
                 )}
 
-                {/* Add Direct Object Button */}
-                {!isStandard && doForm.directObjects.length < 10 && (
+                {/* Add Direct Object Button (temporarily hidden — count controlled via input above) */}
+                {false && !isStandard && doForm.directObjects.length < 10 && (
                   <button
                     type="button"
                     onClick={handleAddDirectObject}
@@ -3754,11 +3801,9 @@ export default function StructuralPage() {
                     min={0}
                     max={4}
                     label="Overhead Wires"
-                    value={quickOhwCount}
-                    onChange={setQuickOhwCount}
-                    onConfirm={handleQuickOhwCountOk}
-                    placeholder="Number of overhead wires"
-                    inputWidthClass="w-56"
+                    onSetCount={handleSetOhwCount}
+                    placeholder="Enter wire count (0–4)"
+                    inputWidthClass="w-52"
                   />
                 </div>
 
@@ -4210,8 +4255,8 @@ export default function StructuralPage() {
                   </div>
                 )}
 
-                {/* Add Overhead Wire Button */}
-                {ohwForm.overheadWires.length < 4 && (
+                {/* Add Overhead Wire Button (temporarily hidden — count controlled via input above) */}
+                {false && ohwForm.overheadWires.length < 4 && (
                   <button
                     type="button"
                     onClick={handleAddOverheadWire}
@@ -4271,11 +4316,9 @@ export default function StructuralPage() {
                       min={0}
                       max={10}
                       label="Arms"
-                      value={quickArmCount}
-                      onChange={setQuickArmCount}
-                      onConfirm={handleQuickArmCountOk}
-                      placeholder="Number of arms"
-                      inputWidthClass="w-40"
+                      onSetCount={handleSetArmCount}
+                      placeholder="Enter arm count (0–10)"
+                      inputWidthClass="w-52"
                     />
                   )}
                 </div>
@@ -4809,16 +4852,11 @@ export default function StructuralPage() {
                                   min={0}
                                   max={5}
                                   label="Objects"
-                                  value={quickAoCounts[armIdx] || ""}
-                                  onChange={(val) =>
-                                    setQuickAoCounts((p) => ({
-                                      ...p,
-                                      [armIdx]: val,
-                                    }))
+                                  onSetCount={(val, onCancel) =>
+                                    handleSetAoCount(armIdx, val, onCancel)
                                   }
-                                  onConfirm={() => handleQuickAoCountOk(armIdx)}
-                                  placeholder="Number of objects"
-                                  inputWidthClass="w-44"
+                                  placeholder="Enter object count (0–5)"
+                                  inputWidthClass="w-52"
                                 />
                               )}
                             </div>
@@ -5250,8 +5288,9 @@ export default function StructuralPage() {
                               </div>
                             )}
 
-                            {/* Add Arm Object Button */}
-                            {!isStandard &&
+                            {/* Add Arm Object Button (temporarily hidden — count controlled via input above) */}
+                            {false &&
+                              !isStandard &&
                               (arm.armObjects || []).length < 5 && (
                                 <button
                                   type="button"
@@ -5269,8 +5308,8 @@ export default function StructuralPage() {
                   </div>
                 )}
 
-                {/* Add Arm Button */}
-                {!isStandard && armForm.arms.length < 10 && (
+                {/* Add Arm Button (temporarily hidden — count controlled via input above) */}
+                {false && !isStandard && armForm.arms.length < 10 && (
                   <button
                     type="button"
                     onClick={handleAddArm}
@@ -5522,14 +5561,25 @@ export default function StructuralPage() {
       <ConfirmReduceModal
         open={reduceConfirm.open}
         itemName={reduceConfirm.itemName}
-        onClose={() =>
-          setReduceConfirm({ open: false, itemName: "", onConfirm: null })
-        }
+        onClose={() => {
+          reduceConfirm.onCancel?.();
+          setReduceConfirm({
+            open: false,
+            itemName: "",
+            onConfirm: null,
+            onCancel: null,
+          });
+        }}
         onConfirm={() => {
           if (reduceConfirm.onConfirm) {
             reduceConfirm.onConfirm();
           }
-          setReduceConfirm({ open: false, itemName: "", onConfirm: null });
+          setReduceConfirm({
+            open: false,
+            itemName: "",
+            onConfirm: null,
+            onCancel: null,
+          });
         }}
       />
 
