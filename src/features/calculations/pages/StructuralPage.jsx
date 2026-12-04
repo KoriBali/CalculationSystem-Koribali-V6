@@ -784,6 +784,7 @@ export default function StructuralPage() {
       projectNo: "",
       historyNo: "",
       requestSubject: "",
+      reportNumber: "",
       recipient: "",
       title1: "",
       title2: "",
@@ -814,11 +815,17 @@ export default function StructuralPage() {
       );
       if (savedSf) {
         const sf = JSON.parse(savedSf);
+        const sfReportNumber =
+          sf?.requestNo ||
+          (sf?.projectNo && sf?.historyNo
+            ? `${sf.projectNo}-${sf.historyNo}`
+            : sf?.projectNo || "");
         return {
           ...EMPTY_COVER_INPUT,
           projectNo: sf?.projectNo || "",
           historyNo: sf?.historyNo || "",
           requestSubject: sf?.projectName || "",
+          reportNumber: sfReportNumber,
           title1: sf?.projectName || "",
           date: getTodayLocalIsoDate(),
         };
@@ -931,11 +938,19 @@ export default function StructuralPage() {
         return false;
       }
       setProjectInfo(res.data);
+      const fetchedProjectNo = res.data.projectNo || projectNo;
+      const fetchedHistoryNo = res.data.historyNo || historyNo;
+      const fetchedReportNumber =
+        res.data.requestNo ||
+        (fetchedProjectNo && fetchedHistoryNo
+          ? `${fetchedProjectNo}-${fetchedHistoryNo}`
+          : fetchedProjectNo || "");
       setCoverInput((prev) => ({
         ...prev,
-        projectNo: res.data.projectNo || projectNo,
-        historyNo: res.data.historyNo || historyNo,
+        projectNo: fetchedProjectNo,
+        historyNo: fetchedHistoryNo,
         requestSubject: res.data.projectName || "",
+        reportNumber: fetchedReportNumber,
         title1: res.data.projectName || "",
         title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
         date: getTodayLocalIsoDate(),

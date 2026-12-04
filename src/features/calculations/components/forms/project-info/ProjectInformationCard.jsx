@@ -101,6 +101,7 @@ export function ProjectInformationCard({
     searchProjectNo.trim() ||
     searchHistoryNo.trim() ||
     String(coverInput?.requestSubject || "").trim() ||
+    String(coverInput?.reportNumber || "").trim() ||
     String(coverInput?.recipient || "").trim() ||
     String(coverInput?.title1 || "").trim() ||
     String(coverInput?.title2 || "").trim() ||
@@ -505,8 +506,23 @@ export function ProjectInformationCard({
             </h3>
           </div>
 
-          {/* Row 1: Recipient (殿) & Report Date */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Row 1: Report Number, Recipient (殿) & Report Date */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className={LABEL_CLASS}>Report Number</label>
+              <input
+                type="text"
+                disabled={isSavedToDb}
+                readOnly={isSavedToDb}
+                value={coverInput?.reportNumber || ""}
+                onChange={(e) =>
+                  onChangeCoverField?.("reportNumber", e.target.value)
+                }
+                placeholder="e.g. C260217-000"
+                className={INPUT_CLASS}
+              />
+            </div>
+
             <div>
               <label className={LABEL_CLASS}>Recipient (殿)</label>
               <input

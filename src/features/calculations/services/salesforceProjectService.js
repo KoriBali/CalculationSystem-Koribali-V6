@@ -271,10 +271,14 @@ export function buildReportCoverFromProjectInfo(
   const historyNo = String(
     projectInfo?.historyNo ?? coverInput?.historyNo ?? "",
   ).trim();
-  const combinedReportNumber =
+  const fallbackReportNumber =
     projectNo && historyNo
       ? `${projectNo}-${historyNo}`
       : String(projectInfo?.requestNo || projectNo || historyNo || "").trim();
+  const combinedReportNumber =
+    coverInput?.reportNumber !== undefined
+      ? String(coverInput.reportNumber).trim()
+      : fallbackReportNumber;
 
   const region = hasSalesforce
     ? String(projectInfo?.region || "").trim() || DEFAULT_MANAGEMENT_FIELDS.region
