@@ -982,6 +982,16 @@ export default function StructuralPage() {
 
   const handleChangeCoverField = (field, value) => {
     if (isSavedToDb) return;
+    if (field === "projectNo" || field === "historyNo") {
+      setProjectInfo(null);
+      setProjectFetchError("");
+      setCoverInput((prev) => ({
+        ...prev,
+        [field]: value,
+        requestSubject: "",
+      }));
+      return;
+    }
     setCoverInput((prev) => ({ ...prev, [field]: value }));
   };
 
