@@ -8,7 +8,7 @@
 // =============================================================================
 
 import api from "../config/api";
-import { getRefreshToken } from "../utils/auth";
+import { getAccessToken, getRefreshToken } from "../utils/auth";
 
 /**
  * Mengirim kredensial login ke backend.
@@ -33,12 +33,22 @@ export const loginUser = async ({ email, password }) => {
 
 /**
  * Mengirim request logout ke backend untuk menganulir refresh token aktif.
+ * Menerima token eksplisit agar tetap bisa dijalankan di background meski cookie lokal
+ * sudah langsung dibersihkan saat klik Logout.
  */
-export const logoutUser = async () => {
-  const refreshToken = getRefreshToken();
+export const logoutUser = async (
+  refreshTokenOverride = null,
+  accessTokenOverride = null,
+) => {
+  const refreshToken = refreshTokenOverride || getRefreshToken();
   if (!refreshToken) return;
 
-  await api.post("/api/auth/logout", { refreshToken });
+  const accessToken = accessTokenOverride || getAccessToken();
+  const config = accessToken
+    ? { headers: { Authorization: `Bearer ${accessToken}` } }
+    : undefined;
+
+  await api.post("/api/auth/logout", { refreshToken }, config);
 };
 
 /**

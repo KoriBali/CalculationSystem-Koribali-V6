@@ -309,11 +309,6 @@ export function ProjectInformationCard({
                   Salesforce Input
                 </h3>
               </div>
-              {isEditingSearch && (
-                <span className="text-[11px] font-medium text-slate-500">
-                  Editing lookup parameters
-                </span>
-              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] gap-3 sm:gap-4 items-end">

@@ -17,24 +17,29 @@ const USER_KEY = "auth_user";
 const REFRESH_TOKEN_EXPIRES_DAYS = 7;
 
 const cookieOptions = {
+  path: "/",
   secure: window.location.protocol === "https:",
   sameSite: "strict",
 };
 
 /**
  * Menyimpan seluruh sesi login baru ke dalam Cookie & LocalStorage.
- * 
+ *
  * @param {Object} session - Data sesi baru
  * @param {string} session.accessToken - JWT token akses jangka pendek
  * @param {string} session.refreshToken - JWT token refresh jangka panjang
  * @param {Object|null} session.user - Data profil user (opsional)
  */
 export const setAuthSession = ({ accessToken, refreshToken, user }) => {
-  Cookies.set(ACCESS_TOKEN_KEY, accessToken, cookieOptions);
-  Cookies.set(REFRESH_TOKEN_KEY, refreshToken, {
-    ...cookieOptions,
-    expires: REFRESH_TOKEN_EXPIRES_DAYS,
-  });
+  if (typeof accessToken === "string" && accessToken.trim()) {
+    Cookies.set(ACCESS_TOKEN_KEY, accessToken, cookieOptions);
+  }
+  if (typeof refreshToken === "string" && refreshToken.trim()) {
+    Cookies.set(REFRESH_TOKEN_KEY, refreshToken, {
+      ...cookieOptions,
+      expires: REFRESH_TOKEN_EXPIRES_DAYS,
+    });
+  }
   if (user) {
     localStorage.setItem(USER_KEY, JSON.stringify(user));
   }
@@ -44,8 +49,10 @@ export const setAuthSession = ({ accessToken, refreshToken, user }) => {
  * Memperbarui token saja (digunakan saat interceptor me-refresh access token).
  */
 export const setTokens = ({ accessToken, refreshToken }) => {
-  Cookies.set(ACCESS_TOKEN_KEY, accessToken, cookieOptions);
-  if (refreshToken) {
+  if (typeof accessToken === "string" && accessToken.trim()) {
+    Cookies.set(ACCESS_TOKEN_KEY, accessToken, cookieOptions);
+  }
+  if (typeof refreshToken === "string" && refreshToken.trim()) {
     Cookies.set(REFRESH_TOKEN_KEY, refreshToken, {
       ...cookieOptions,
       expires: REFRESH_TOKEN_EXPIRES_DAYS,
@@ -64,8 +71,8 @@ export const setUser = (user) => {
  * Menghapus seluruh sesi autentikasi (logout atau sesi kedaluwarsa).
  */
 export const clearAuthSession = () => {
-  Cookies.remove(ACCESS_TOKEN_KEY);
-  Cookies.remove(REFRESH_TOKEN_KEY);
+  Cookies.remove(ACCESS_TOKEN_KEY, { path: "/" });
+  Cookies.remove(REFRESH_TOKEN_KEY, { path: "/" });
   localStorage.removeItem(USER_KEY);
 };
 
@@ -83,8 +90,13 @@ export const getRefreshToken = () => Cookies.get(REFRESH_TOKEN_KEY) || null;
  * Mengambil profil user yang tersimpan di localStorage.
  */
 export const getUser = () => {
-  const user = localStorage.getItem(USER_KEY);
-  return user ? JSON.parse(user) : null;
+  try {
+    const user = localStorage.getItem(USER_KEY);
+    return user ? JSON.parse(user) : null;
+  } catch {
+    localStorage.removeItem(USER_KEY);
+    return null;
+  }
 };
 
 /**

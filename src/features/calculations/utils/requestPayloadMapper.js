@@ -828,14 +828,18 @@ export const calculateEvaluatedPositionsM = ({
   }
 
   // Mode Custom:
-  // Jika tiang hanya 1 pole: ambil dari nilai lowest height
+  // Sementara sesuai kontrak BE: jika lowestHeight <= 0 (mis. -300 mm), kirim 0 untuk posisi evaluasi bawah;
+  // jika lowestHeight > 0 (mis. 300 mm -> 0.3 m), kirim nilai positif tersebut.
+  const customBaseEvalM = lowestHeightM > 0 ? lowestHeightM : 0;
+
+  // Jika tiang hanya 1 pole: ambil dari posisi evaluasi bawah (0 jika <= 0, atau lowestHeightM jika > 0)
   if (!poles || poles.length <= 1) {
-    return [lowestHeightM];
+    return [customBaseEvalM];
   }
 
-  // Jika tiang lebih dari 1 pole: ambil tiap nilai height di bawah pole 1 (pole 2, pole 3, ...) dan lowest height
+  // Jika tiang lebih dari 1 pole: ambil tiap nilai height di bawah pole 1 (pole 2, pole 3, ...) dan posisi evaluasi bawah
   const positions = poles.slice(1).map((p) => toMeters(p?.zHeight ?? p?.height));
-  positions.push(lowestHeightM);
+  positions.push(customBaseEvalM);
   return positions;
 };
 

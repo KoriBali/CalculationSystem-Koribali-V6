@@ -242,3 +242,98 @@ export function adjustPolesForLowestHeight(baseUnderPoles, lowestHeight) {
     };
   });
 }
+
+/**
+ * Menghitung selisih kedalaman tanam (mm) dari basis Under GL standar (-300 mm).
+ * Contoh: -300 -> 0, -250 -> -50, -200 -> -100.
+ * Mengembalikan null jika nilai berada di luar rentang Under GL valid (-300 s/d -1).
+ */
+export function getUnderGLDepthDeltaMm(lowestHeight) {
+  if (lowestHeight === "" || lowestHeight === "-" || lowestHeight == null) {
+    return null;
+  }
+  const numLowest = Number(lowestHeight);
+  if (Number.isNaN(numLowest) || numLowest > -1 || numLowest < -300) {
+    return null;
+  }
+  const STANDARD_DEPTH = 300;
+  return Math.abs(numLowest) - STANDARD_DEPTH;
+}
+
+/**
+ * Menyesuaikan ketinggian Direct Objects pada mode Standard Under GL berdasarkan delta Lowest Height,
+ * sambil mempertahankan perubahan field lain yang dilakukan user pada state saat ini.
+ */
+export function adjustDirectObjectsForLowestHeight(
+  currentDirectObjects,
+  baseDirectObjects,
+  lowestHeight,
+) {
+  if (!Array.isArray(currentDirectObjects) || currentDirectObjects.length === 0) {
+    return currentDirectObjects;
+  }
+  const delta = getUnderGLDepthDeltaMm(lowestHeight);
+  if (delta === null) return currentDirectObjects;
+
+  return currentDirectObjects.map((item, idx) => {
+    const baseItem = Array.isArray(baseDirectObjects)
+      ? baseDirectObjects[idx]
+      : null;
+    const rawBase = baseItem?.zHeight ?? item?.zHeight;
+    if (rawBase === "" || rawBase == null) return item;
+    const baseH = Number(rawBase);
+    if (Number.isNaN(baseH)) return item;
+    return {
+      ...item,
+      zHeight: String(Math.max(0, Math.round(baseH + delta))),
+    };
+  });
+}
+
+/**
+ * Menyesuaikan ketinggian Arms (dan Arm Objects di dalamnya) pada mode Standard Under GL
+ * berdasarkan delta Lowest Height, sambil mempertahankan field lain pada state saat ini.
+ */
+export function adjustArmsForLowestHeight(currentArms, baseArms, lowestHeight) {
+  if (!Array.isArray(currentArms) || currentArms.length === 0) {
+    return currentArms;
+  }
+  const delta = getUnderGLDepthDeltaMm(lowestHeight);
+  if (delta === null) return currentArms;
+
+  return currentArms.map((arm, idx) => {
+    const baseArm = Array.isArray(baseArms) ? baseArms[idx] : null;
+    const rawBase =
+      baseArm?.zHeight ??
+      baseArm?.height ??
+      (baseArm?.installationHeightM != null && baseArm.installationHeightM !== ""
+        ? Math.round(Number(baseArm.installationHeightM) * 1000)
+        : null) ??
+      arm?.zHeight ??
+      arm?.height;
+    if (rawBase === "" || rawBase == null) return arm;
+    const baseH = Number(rawBase);
+    if (Number.isNaN(baseH)) return arm;
+
+    const nextHeightMm = Math.max(0, Math.round(baseH + delta));
+    const nextHeightStr = String(nextHeightMm);
+    const nextInstM = Number((nextHeightMm / 1000).toFixed(3));
+
+    return {
+      ...arm,
+      height: nextHeightStr,
+      zHeight: nextHeightStr,
+      installationHeightM: nextInstM,
+      ...(Array.isArray(arm.armObjects)
+        ? {
+            armObjects: arm.armObjects.map((ao) => ({
+              ...ao,
+              height: nextHeightStr,
+              zHeight: nextHeightStr,
+              installationHeightM: nextInstM,
+            })),
+          }
+        : {}),
+    };
+  });
+}

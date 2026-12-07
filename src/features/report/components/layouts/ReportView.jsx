@@ -316,17 +316,18 @@ export function ReportView() {
                   ? storedPoleConfig.lowestHeight
                   : "0";
 
-              const groundPosition =
-                isStandard &&
-                (storedTaper?.installationPole === "embedment" ||
-                  storedCond?.groundPosition === "embedment")
+              const lowestHeightNum = Number(lowestHeight);
+              const groundPosition = isStandard
+                ? storedTaper?.installationPole === "embedment" ||
+                  storedCond?.groundPosition === "embedment"
                   ? "embedment"
-                  : (isStandard &&
-                        (storedTaper?.groundPosition === "underGL" ||
-                          storedTaper?.groundPosition === "under_gl")) ||
-                      Number(lowestHeight) < 0
+                  : storedTaper?.groundPosition === "underGL" ||
+                      storedTaper?.groundPosition === "under_gl"
                     ? "under_gl"
-                    : "on_gl";
+                    : "on_gl"
+                : lowestHeightNum < 0
+                  ? "under_gl"
+                  : "on_gl";
 
               const rawDoList = JSON.parse(
                 sessionStorage.getItem(`${projectType}_directObjects`) || "[]",

@@ -478,15 +478,17 @@ export function useReport(paramProjectType) {
           lowestHeight,
         });
 
-        const groundPosition =
-          isStandard && taperStandard?.installationPole === "embedment"
+        const lowestHeightNum = Number(lowestHeight);
+        const groundPosition = isStandard
+          ? taperStandard?.installationPole === "embedment"
             ? "embedment"
-            : (isStandard &&
-                (taperStandard?.groundPosition === "underGL" ||
-                  taperStandard?.groundPosition === "under_gl")) ||
-                Number(lowestHeight) < 0
+            : taperStandard?.groundPosition === "underGL" ||
+                taperStandard?.groundPosition === "under_gl"
               ? "under_gl"
-              : "on_gl";
+              : "on_gl"
+          : lowestHeightNum < 0
+            ? "under_gl"
+            : "on_gl";
 
         const embedmentLengthMm =
           isStandard &&
@@ -667,15 +669,18 @@ export function useReport(paramProjectType) {
               lowestHeight,
             });
 
-            const groundPosition =
-              isStandard && (taperStandard?.installationPole === "embedment" || liveCondition?.groundPosition === "embedment")
+            const lowestHeightNum = Number(lowestHeight);
+            const groundPosition = isStandard
+              ? taperStandard?.installationPole === "embedment" ||
+                liveCondition?.groundPosition === "embedment"
                 ? "embedment"
-                : (isStandard &&
-                    (taperStandard?.groundPosition === "underGL" ||
-                      taperStandard?.groundPosition === "under_gl")) ||
-                    Number(lowestHeight) < 0
+                : taperStandard?.groundPosition === "underGL" ||
+                    taperStandard?.groundPosition === "under_gl"
                   ? "under_gl"
-                  : "on_gl";
+                  : "on_gl"
+              : lowestHeightNum < 0
+                ? "under_gl"
+                : "on_gl";
 
             const embedmentLengthMm =
               isStandard &&

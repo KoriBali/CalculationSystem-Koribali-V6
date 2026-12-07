@@ -84,6 +84,11 @@ import {
 } from "../services/salesforceProjectService";
 import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
+  getUnderGLDepthDeltaMm,
+  adjustDirectObjectsForLowestHeight,
+  adjustArmsForLowestHeight,
+} from "../utils/underGLStandardHandler";
+import {
   useSchematicBridge,
   DEFAULT_SCHEMATIC_URL,
 } from "../hooks/useSchematicBridge";
@@ -1319,12 +1324,57 @@ export default function StructuralPage() {
     return currentOhw.length > 0;
   }, [isStandard, ohwForm.overheadWires]);
 
+  const applyUnderGLHeightAdjustment = useCallback(
+    (nextLowestHeightVal) => {
+      if (!isStandard || !isUnderGL) return;
+      const delta = getUnderGLDepthDeltaMm(nextLowestHeightVal);
+      if (delta === null) return;
+
+      const basePoles = standardPreset?.poles || [];
+      const baseDos = standardPreset?.directObjects || [];
+      const baseArms = standardPreset?.arms || [];
+
+      // 1. Poles: sesuaikan height pole paling atas (idx === 0) dan paling bawah (idx === lastIdx);
+      //    pole tengah (misal Pole-2 pada tipe multi IA/LA/TA) tetap sama.
+      poleForm.setPoles((prev) => {
+        if (!Array.isArray(prev) || prev.length === 0) return prev;
+        const lastIdx = prev.length - 1;
+        return prev.map((pole, idx) => {
+          if (idx !== 0 && idx !== lastIdx) return pole;
+          const basePole = basePoles[idx];
+          const rawBase = basePole?.zHeight ?? basePole?.height ?? pole?.zHeight;
+          if (rawBase === "" || rawBase == null) return pole;
+          const baseH = Number(rawBase);
+          if (Number.isNaN(baseH)) return pole;
+          return {
+            ...pole,
+            zHeight: String(Math.max(0, Math.round(baseH + delta))),
+          };
+        });
+      });
+
+      // 2. Direct Objects: ikut bergeser sebesar delta
+      doForm.setDirectObjects((prev) =>
+        adjustDirectObjectsForLowestHeight(prev, baseDos, nextLowestHeightVal),
+      );
+
+      // 3. Arms (beserta armObjects di dalamnya): ikut bergeser sebesar delta
+      armForm.setArms((prev) =>
+        adjustArmsForLowestHeight(prev, baseArms, nextLowestHeightVal),
+      );
+    },
+    [isStandard, isUnderGL, standardPreset, poleForm, doForm, armForm],
+  );
+
   const handleResetLowestHeight = () => {
     const defaultVal =
       standardPreset?.poleConfig?.lowestHeight ?? (isUnderGL ? "-300" : "0");
     poleConfigForm.updatePoleConfig({
       lowestHeight: defaultVal,
     });
+    if (isUnderGL) {
+      applyUnderGLHeightAdjustment(defaultVal);
+    }
     poleConfigForm.setPoleConfigErrors?.((prev) => {
       if (!prev) return {};
       const next = { ...prev };
@@ -2729,6 +2779,9 @@ export default function StructuralPage() {
                                 lowestHeight: "Must be between -1 and -300 mm",
                               }));
                               return;
+                            }
+                            if (!Number.isNaN(num)) {
+                              applyUnderGLHeightAdjustment(val);
                             }
                           }
                         }

@@ -230,9 +230,14 @@ export async function executePoleCalculation({
     }
   }
 
-  const groundPosition = isEmbedment
-    ? "embedment"
-    : isUnderGL
+  const lowestHeightNum = Number(lowestHeight);
+  const groundPosition = isStandard
+    ? isEmbedment
+      ? "embedment"
+      : isUnderGL
+        ? "under_gl"
+        : "on_gl"
+    : lowestHeightNum < 0
       ? "under_gl"
       : "on_gl";
 

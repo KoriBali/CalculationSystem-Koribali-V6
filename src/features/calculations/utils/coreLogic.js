@@ -427,8 +427,14 @@ export const buildCalculationDraftPayload = (projectType, sessionData) => {
     taperStandard?.groundPosition ||
     straightStandard?.groundPosition ||
     poleConfig?.groundPosition;
-  const groundPosition =
-    rawGp === "underGL" || rawGp === "under_gl" || Number(lowestHeight) < 0
+  const lowestHeightNum = Number(lowestHeight);
+  const groundPosition = isStandard
+    ? rawGp === "embedment"
+      ? "embedment"
+      : rawGp === "underGL" || rawGp === "under_gl"
+        ? "under_gl"
+        : "on_gl"
+    : lowestHeightNum < 0
       ? "under_gl"
       : "on_gl";
 

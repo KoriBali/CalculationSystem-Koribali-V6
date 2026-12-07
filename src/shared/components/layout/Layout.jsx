@@ -10,6 +10,8 @@ import { MENU_ITEMS } from "../../constants/layoutConstants";
 import {
   getUser,
   setUser,
+  getAccessToken,
+  getRefreshToken,
   isAuthenticated,
   clearAuthSession,
 } from "../../../utils/auth";
@@ -427,9 +429,13 @@ export default function Layout() {
   // redirects to login. Local session is cleared even if the API call
   // fails, so a flaky network never traps the user in a logged-in state.
   const handleLogout = () => {
+    // Capture tokens BEFORE clearing cookies so server-side /api/auth/logout can revoke them
+    const activeRefreshToken = getRefreshToken();
+    const activeAccessToken = getAccessToken();
+
     // Clear local session immediately and navigate — don't wait for the
     // server-side invalidation call so the UI feels instant regardless of
-    // API latency. The refresh token expires on its own if the call fails.
+    // API latency.
     clearAuthSession();
     sessionStorage.removeItem("projectType");
     clearNewRequestDraft();
@@ -437,8 +443,8 @@ export default function Layout() {
     forgetProjectToolsPath();
     navigate("/login");
 
-    // Fire-and-forget: invalidate token server-side in background.
-    logoutUser().catch(() => {});
+    // Fire-and-forget: invalidate refresh token server-side in background.
+    logoutUser(activeRefreshToken, activeAccessToken).catch(() => {});
   };
   return (
     <div className="flex min-h-screen bg-[#f8fafc] text-slate-900">
