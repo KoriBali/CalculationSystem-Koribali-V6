@@ -3559,9 +3559,13 @@ export default function StructuralPage() {
           </div>
         )}
 
-        {/* ── SECTION 4: Overhead Wire (OHW) Specifications ── */}
-        {showOhw && (
-          <div className="border border-gray-300 rounded bg-white overflow-hidden">
+        {(() => {
+          // ── SECTION 4: Overhead Wire (OHW) Specifications ──
+          const ohwSection = showOhw ? (
+            <div
+              key="ohw"
+              className="border border-gray-300 rounded bg-white overflow-hidden"
+            >
             <button
               type="button"
               aria-expanded={openSections.ohw}
@@ -4118,11 +4122,14 @@ export default function StructuralPage() {
               </div>
             </AccordionBody>
           </div>
-        )}
+          ) : null;
 
-        {/* ── SECTION 5: Arm and Object Specifications ── */}
-        {showArms && (
-          <div className="border border-gray-300 rounded bg-white overflow-hidden">
+          // ── SECTION 5: Arm and Object Specifications ──
+          const armSection = showArms ? (
+            <div
+              key="arm"
+              className="border border-gray-300 rounded bg-white overflow-hidden"
+            >
             <button
               type="button"
               aria-expanded={openSections.arm}
@@ -5159,7 +5166,13 @@ export default function StructuralPage() {
               </div>
             </AccordionBody>
           </div>
-        )}
+          ) : null;
+
+          // Khusus mode Standard, Arm tampil lebih dulu dan OHW selalu berada di paling bawah
+          return isStandard
+            ? [armSection, ohwSection]
+            : [ohwSection, armSection];
+        })()}
       </div>
 
       {/* ── ACTION BUTTON: Calculate / Recalculate / View Results ── */}

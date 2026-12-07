@@ -1147,6 +1147,15 @@ export default function ProjectToolsPage() {
                                 </button>
                               );
                             })}
+                            {!allowsEmbed && (
+                              <span
+                                aria-hidden="true"
+                                className="px-2 py-1 rounded text-[11px] flex items-center gap-1 border border-transparent invisible pointer-events-none select-none"
+                              >
+                                <span>Embedment</span>
+                                <Circle className="w-3.5 h-3.5 shrink-0" />
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
