@@ -351,8 +351,21 @@ export function buildReportCoverFromProjectInfo(
 // =============================================================================
 
 /**
+ * Format History No. menjadi 3 digit zero-padded untuk BE
+ * (mis. "0" -> "000", "1" -> "001", "12" -> "012").
+ */
+export function formatHistoryNoForApi(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return "";
+  if (/^\d+$/.test(trimmed)) {
+    return trimmed.padStart(3, "0");
+  }
+  return trimmed;
+}
+
+/**
  * Cari data Project Request dari Salesforce Gateway berdasarkan kombinasi
- * `projectNo-historyNo` (contoh: "EPJ100001-01").
+ * `projectNo-historyNo` (contoh: "C260217-000").
  *
  * Endpoint:
  *   GET /api/requests?status=internal&status=prevention_check
@@ -361,7 +374,7 @@ export function buildReportCoverFromProjectInfo(
  */
 export async function fetchSalesforceProject({ projectNo, historyNo }) {
   const cleanProjectNo = String(projectNo || "").trim();
-  const cleanHistoryNo = String(historyNo || "").trim();
+  const cleanHistoryNo = formatHistoryNoForApi(historyNo);
 
   if (!cleanProjectNo || !cleanHistoryNo) {
     return {

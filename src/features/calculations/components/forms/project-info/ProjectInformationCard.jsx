@@ -9,7 +9,10 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import { DEFAULT_MANAGEMENT_FIELDS } from "../../../services/salesforceProjectService";
+import {
+  DEFAULT_MANAGEMENT_FIELDS,
+  formatHistoryNoForApi,
+} from "../../../services/salesforceProjectService";
 import { DateInput } from "../../../../../shared/components/DateInput";
 
 const INPUT_CLASS =
@@ -19,7 +22,16 @@ const READONLY_INPUT_CLASS =
   "w-full h-10 px-3 md:px-4 rounded border border-gray-200 bg-gray-100 text-gray-600 placeholder:text-gray-400 text-xs md:text-sm outline-none cursor-not-allowed";
 
 const DEFAULT_PROJECT_NO = "C260217";
-const DEFAULT_HISTORY_NO = "000";
+const DEFAULT_HISTORY_NO = "0";
+
+const toDisplayHistoryInput = (value) => {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return "";
+  if (/^\d+$/.test(trimmed)) {
+    return String(Number(trimmed));
+  }
+  return trimmed;
+};
 
 const LABEL_CLASS = "block text-xs md:text-sm text-gray-700 mb-1.5";
 
@@ -56,7 +68,9 @@ export function ProjectInformationCard({
     projectInfo?.projectNo || DEFAULT_PROJECT_NO,
   );
   const [searchHistoryNo, setSearchHistoryNo] = useState(
-    projectInfo?.historyNo || DEFAULT_HISTORY_NO,
+    projectInfo?.historyNo
+      ? toDisplayHistoryInput(projectInfo.historyNo)
+      : DEFAULT_HISTORY_NO,
   );
   const [searchValidationError, setSearchValidationError] = useState({
     projectNo: false,
@@ -68,14 +82,19 @@ export function ProjectInformationCard({
   useEffect(() => {
     if (isEditingSearch) return;
     setSearchProjectNo(projectInfo?.projectNo || DEFAULT_PROJECT_NO);
-    setSearchHistoryNo(projectInfo?.historyNo || DEFAULT_HISTORY_NO);
+    setSearchHistoryNo(
+      projectInfo?.historyNo
+        ? toDisplayHistoryInput(projectInfo.historyNo)
+        : DEFAULT_HISTORY_NO,
+    );
   }, [projectInfo?.projectNo, projectInfo?.historyNo, isEditingSearch]);
 
   const showResultView = isSalesforceLoaded && !isEditingSearch;
 
+  const formattedHistoryPreview = formatHistoryNoForApi(searchHistoryNo);
   const combinedPreview =
-    searchProjectNo.trim() && searchHistoryNo.trim()
-      ? `${searchProjectNo.trim()}-${searchHistoryNo.trim()}`
+    searchProjectNo.trim() && formattedHistoryPreview
+      ? `${searchProjectNo.trim()}-${formattedHistoryPreview}`
       : "";
 
   const handleSubmitSearch = async (e) => {
@@ -83,7 +102,7 @@ export function ProjectInformationCard({
     if (isSavedToDb || isFetching) return;
 
     const pNo = searchProjectNo.trim();
-    const hNo = searchHistoryNo.trim();
+    const hNo = formatHistoryNoForApi(searchHistoryNo);
 
     if (!pNo || !hNo) {
       setSearchValidationError({
@@ -121,7 +140,7 @@ export function ProjectInformationCard({
   const handleStartEdit = () => {
     if (isSavedToDb || isFetching) return;
     setSearchProjectNo(projectInfo?.projectNo || "");
-    setSearchHistoryNo(projectInfo?.historyNo || "");
+    setSearchHistoryNo(toDisplayHistoryInput(projectInfo?.historyNo || ""));
     setSearchValidationError({
       projectNo: false,
       historyNo: false,
@@ -134,7 +153,7 @@ export function ProjectInformationCard({
   const handleCancelEdit = () => {
     if (isFetching) return;
     setSearchProjectNo(projectInfo?.projectNo || "");
-    setSearchHistoryNo(projectInfo?.historyNo || "");
+    setSearchHistoryNo(toDisplayHistoryInput(projectInfo?.historyNo || ""));
     setSearchValidationError({
       projectNo: false,
       historyNo: false,
@@ -245,8 +264,7 @@ export function ProjectInformationCard({
               {/* Input 1: Project No */}
               <div>
                 <label className={LABEL_CLASS}>
-                  Project No. (PJNO){" "}
-                  <span className="text-red-500 font-semibold">*</span>
+                  PJNO <span className="text-red-500 font-semibold">*</span>
                 </label>
                 <input
                   type="text"
@@ -291,7 +309,7 @@ export function ProjectInformationCard({
                       }));
                     }
                   }}
-                  placeholder="e.g. 01"
+                  placeholder="e.g. 0"
                   className={`${INPUT_CLASS} ${
                     searchValidationError.historyNo
                       ? "!border-red-500 !bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
@@ -369,7 +387,7 @@ export function ProjectInformationCard({
             <div className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 mb-6">
               <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
                 <div>
-                  <label className={LABEL_CLASS}>Project No. (PJNO)</label>
+                  <label className={LABEL_CLASS}>PJNO</label>
                   <input
                     type="text"
                     readOnly

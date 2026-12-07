@@ -4143,23 +4143,15 @@ export default function StructuralPage() {
 
             <AccordionBody isOpen={openSections.arm} locked={isSavedToDb}>
               <div className="p-5 space-y-6">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        {isStandard ? "Arm Details" : "Arm Details"}
-                      </h3>
-                    </div>
-                    {!isStandard && (
-                      <p className="text-xs md:text-sm text-gray-500 mt-0.5">
+                {!isStandard && (
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                    <div>
+                      <p className="text-xs md:text-sm text-gray-500">
                         Configure up to 10 Arms with their respective
                         specifications.
                       </p>
-                    )}
-                  </div>
+                    </div>
 
-                  {!isStandard && (
                     <QuickCountControl
                       count={armForm.arms.length}
                       min={0}
@@ -4169,8 +4161,8 @@ export default function StructuralPage() {
                       placeholder="Enter arm count (0–10)"
                       inputWidthClass="w-52"
                     />
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {armForm.arms.length === 0 ? (
                   <div className="py-8 text-center text-xs md:text-sm text-gray-400 border border-gray-200 rounded bg-gray-50/50 select-none">
@@ -4680,24 +4672,16 @@ export default function StructuralPage() {
                           </div>
 
                           {/* Nested Sub-section: Arm Objects */}
-                          <div className="mt-4 pt-4 border-t border-gray-100 bg-gray-50/50 p-3.5 rounded border border-gray-200/80">
-                            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
-                              <div>
-                                <h4 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                                  <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                                  {isStandard
-                                    ? "Arm Object Details"
-                                    : "Arm Object Details"}
-                                </h4>
-                                {!isStandard && (
-                                  <p className="text-xs md:text-sm text-gray-500 mt-0.5">
+                          <div className="mt-4 bg-gray-50/50 p-3.5 rounded border border-gray-200/80">
+                            {!isStandard && (
+                              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                                <div>
+                                  <p className="text-xs md:text-sm text-gray-500">
                                     Configure up to 5 Arm Objects with their
                                     respective specifications.
                                   </p>
-                                )}
-                              </div>
+                                </div>
 
-                              {!isStandard && (
                                 <QuickCountControl
                                   count={(arm.armObjects || []).length}
                                   min={0}
@@ -4709,8 +4693,8 @@ export default function StructuralPage() {
                                   placeholder="Enter object count (0–5)"
                                   inputWidthClass="w-52"
                                 />
-                              )}
-                            </div>
+                              </div>
+                            )}
 
                             {!arm.armObjects || arm.armObjects.length === 0 ? (
                               <div className="py-6 text-center text-xs md:text-sm text-gray-400 border border-gray-200 rounded bg-white select-none">

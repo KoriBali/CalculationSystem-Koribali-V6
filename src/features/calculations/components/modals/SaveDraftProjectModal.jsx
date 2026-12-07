@@ -45,25 +45,22 @@ const DEFAULT_EXISTING_PROJECTS = [
   {
     pjNo: "12345",
     projectName: "Tokyo Electric Distribution",
-    requests: [
-      { requestNo: "REQ-0001", casesCount: 2 },
-    ],
+    requests: [{ requestNo: "REQ-0001", casesCount: 2 }],
   },
   {
     pjNo: "T-100234",
     projectName: "Yokohama Expressway Lighting",
-    requests: [
-      { requestNo: "REQ-0002", casesCount: 1 },
-    ],
+    requests: [{ requestNo: "REQ-0002", casesCount: 1 }],
   },
 ];
 
 // Input style — matches AddCaseModal / TransferOwnershipModal inputs
 const inputStyle = (hasError = false) =>
   `w-full px-3 xl:px-4 py-2 lg:py-2.5 rounded-lg hp:rounded-md outline-none transition-all text-xs md:text-sm border text-slate-800 placeholder:text-slate-400
-  ${hasError
-    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200"
-    : "border-gray-300 bg-white focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+  ${
+    hasError
+      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200"
+      : "border-gray-300 bg-white focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
 
 const labelStyle =
@@ -74,17 +71,19 @@ const ModeOption = ({ icon: Icon, title, desc, active, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`group w-full flex flex-col justify-between p-4 sm:p-5 text-left relative overflow-hidden rounded-xl border transition-all duration-300 cursor-pointer active:scale-[0.98] ${active
-      ? "border-blue-500 bg-blue-50/60 shadow-sm ring-1 ring-blue-500/20"
-      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
-      }`}
+    className={`group w-full flex flex-col justify-between p-4 sm:p-5 text-left relative overflow-hidden rounded-xl border transition-all duration-300 cursor-pointer active:scale-[0.98] ${
+      active
+        ? "border-blue-500 bg-blue-50/60 shadow-sm ring-1 ring-blue-500/20"
+        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+    }`}
   >
     <div className="flex items-center justify-between w-full mb-3">
       <div
-        className={`p-2 rounded-lg shrink-0 transition-colors ${active
-          ? "bg-blue-100 text-blue-600"
-          : "bg-slate-100 text-slate-500 group-hover:bg-slate-200/70"
-          }`}
+        className={`p-2 rounded-lg shrink-0 transition-colors ${
+          active
+            ? "bg-blue-100 text-blue-600"
+            : "bg-slate-100 text-slate-500 group-hover:bg-slate-200/70"
+        }`}
       >
         <Icon size={20} />
       </div>
@@ -98,14 +97,16 @@ const ModeOption = ({ icon: Icon, title, desc, active, onClick }) => (
     </div>
     <div>
       <p
-        className={`text-sm sm:text-base font-semibold ${active ? "text-slate-900" : "text-slate-700"
-          }`}
+        className={`text-sm sm:text-base font-semibold ${
+          active ? "text-slate-900" : "text-slate-700"
+        }`}
       >
         {title}
       </p>
       <p
-        className={`text-xs mt-1 leading-relaxed ${active ? "text-slate-500" : "text-slate-400"
-          }`}
+        className={`text-xs mt-1 leading-relaxed ${
+          active ? "text-slate-500" : "text-slate-400"
+        }`}
       >
         {desc}
       </p>
@@ -177,11 +178,7 @@ export function SaveDraftProjectModal({
     try {
       const allReqs = getAllRequests();
       Object.values(allReqs || {}).forEach((req) => {
-        const pj =
-          req.pjNo ||
-          req.fields?.projectNo ||
-          req.projectNo ||
-          "";
+        const pj = req.pjNo || req.fields?.projectNo || req.projectNo || "";
         if (!pj || pj === "—" || pj === "null") return;
         const key = pj.toLowerCase();
         const reqItem = {
@@ -192,7 +189,7 @@ export function SaveDraftProjectModal({
         if (map.has(key)) {
           const existing = map.get(key);
           const reqExists = existing.requests.some(
-            (r) => r.requestNo === reqItem.requestNo
+            (r) => r.requestNo === reqItem.requestNo,
           );
           if (!reqExists) {
             existing.requests.push(reqItem);
@@ -216,13 +213,13 @@ export function SaveDraftProjectModal({
 
   const trimmedPj = projectNo.trim();
   const matchedExisting = existingProjects.find(
-    (p) => p.pjNo.toLowerCase() === trimmedPj.toLowerCase()
+    (p) => p.pjNo.toLowerCase() === trimmedPj.toLowerCase(),
   );
   const isPjExisting = Boolean(matchedExisting);
 
   // Suggestions for autocomplete in existing mode
   const matchingProjects = existingProjects.filter((p) =>
-    !trimmedPj ? true : p.pjNo.toLowerCase().includes(trimmedPj.toLowerCase())
+    !trimmedPj ? true : p.pjNo.toLowerCase().includes(trimmedPj.toLowerCase()),
   );
 
   // Active requests for selected existing project
@@ -282,7 +279,8 @@ export function SaveDraftProjectModal({
         <div className="px-6 sm:px-8 py-3.5 bg-blue-50/70 border-b border-blue-100/70 flex items-start gap-2.5 shrink-0">
           <Info className="w-4 h-4 text-[#3399cc] shrink-0 mt-0.5" />
           <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-            Project information is required before saving. You'll fill it in on the next page, and your draft is saved only after you complete it.
+            Project information is required before saving. You'll fill it in on
+            the next page, and your draft is saved only after you complete it.
           </p>
         </div>
 
@@ -323,7 +321,7 @@ export function SaveDraftProjectModal({
           {mode === "new" && (
             <div>
               <label className={labelStyle}>
-                Project No. (PJNO) <span className="text-red-500">*</span>
+                PJNO <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -375,7 +373,7 @@ export function SaveDraftProjectModal({
               {/* Project No. Autocomplete */}
               <div className="relative" ref={pjnoDropdownRef}>
                 <label className={labelStyle}>
-                  Project No. (PJNO) <span className="text-red-500">*</span>
+                  PJNO <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -414,25 +412,27 @@ export function SaveDraftProjectModal({
                   </div>
                 )}
 
-                {trimmedPj.length > 0 && !isPjExisting && !isPjnoDropdownOpen && (
-                  <div className="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                      <div className="flex-1">
-                        <p className="font-medium text-blue-900">
-                          Project {trimmedPj} does not exist in the list.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => handleSwitchToNew(trimmedPj)}
-                          className="mt-2 px-3 py-1.5 rounded-md text-xs font-medium bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white hover:brightness-110 shadow-sm transition-all"
-                        >
-                          Create as new project
-                        </button>
+                {trimmedPj.length > 0 &&
+                  !isPjExisting &&
+                  !isPjnoDropdownOpen && (
+                    <div className="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs">
+                      <div className="flex items-start gap-2.5">
+                        <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="font-medium text-blue-900">
+                            Project {trimmedPj} does not exist in the list.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchToNew(trimmedPj)}
+                            className="mt-2 px-3 py-1.5 rounded-md text-xs font-medium bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white hover:brightness-110 shadow-sm transition-all"
+                          >
+                            Create as new project
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
               </div>
 
               {/* Request No. Dropdown (visible once project is recognized) */}
@@ -448,7 +448,9 @@ export function SaveDraftProjectModal({
                   >
                     <span
                       className={
-                        selectedRequest ? "text-slate-800 font-medium" : "text-slate-400"
+                        selectedRequest
+                          ? "text-slate-800 font-medium"
+                          : "text-slate-400"
                       }
                     >
                       {selectedRequest === "new_request"
@@ -456,8 +458,9 @@ export function SaveDraftProjectModal({
                         : selectedRequest || "Select a request"}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-slate-400 transition-transform ${isRequestDropdownOpen ? "rotate-180" : ""
-                        }`}
+                      className={`w-4 h-4 text-slate-400 transition-transform ${
+                        isRequestDropdownOpen ? "rotate-180" : ""
+                      }`}
                     />
                   </button>
 
@@ -472,10 +475,11 @@ export function SaveDraftProjectModal({
                               setSelectedRequest(req.requestNo);
                               setIsRequestDropdownOpen(false);
                             }}
-                            className={`flex items-center justify-between px-3.5 py-2.5 text-xs md:text-sm cursor-pointer transition-colors border-b border-slate-100 ${isSelected
-                              ? "bg-blue-50 text-blue-700 font-medium"
-                              : "text-slate-800 hover:bg-slate-50"
-                              }`}
+                            className={`flex items-center justify-between px-3.5 py-2.5 text-xs md:text-sm cursor-pointer transition-colors border-b border-slate-100 ${
+                              isSelected
+                                ? "bg-blue-50 text-blue-700 font-medium"
+                                : "text-slate-800 hover:bg-slate-50"
+                            }`}
                           >
                             <span>{req.requestNo}</span>
                             <span className="text-[11px] px-2 py-0.5 bg-slate-100 rounded text-slate-500 font-normal">
@@ -490,10 +494,11 @@ export function SaveDraftProjectModal({
                           setSelectedRequest("new_request");
                           setIsRequestDropdownOpen(false);
                         }}
-                        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs md:text-sm cursor-pointer transition-colors ${selectedRequest === "new_request"
-                          ? "bg-blue-50 text-blue-700 font-medium"
-                          : "hover:bg-blue-50/60"
-                          }`}
+                        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs md:text-sm cursor-pointer transition-colors ${
+                          selectedRequest === "new_request"
+                            ? "bg-blue-50 text-blue-700 font-medium"
+                            : "hover:bg-blue-50/60"
+                        }`}
                       >
                         <span className="font-semibold text-[#0d3b66]">
                           + New request
@@ -542,7 +547,6 @@ export function SaveDraftProjectModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
-
