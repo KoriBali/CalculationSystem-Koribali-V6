@@ -28,7 +28,6 @@
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { createPortal } from "react-dom";
 import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
 import { Helmet } from "react-helmet";
 import { motion, AnimatePresence } from "framer-motion";
@@ -64,35 +63,19 @@ import { usePoleStandardForm } from "../hooks/usePoleStandardForm";
 import { usePoleConfigForm } from "../hooks/usePoleConfigForm";
 import { usePoleCalculation } from "../hooks/usePoleCalculation";
 import { usePoleStandardData } from "../hooks/usePoleStandardData";
-import { useReport } from "../../report/hooks/useReport";
 
 // Komponen Ilustrasi, Tabel, & Modal
 import { ProjectToolsFlowHeader } from "../components/layout/ProjectToolsFlowHeader";
 import { FormSelect } from "../../../shared/components/FormSelect";
-import { ResultsTableView } from "../components/tables/pole-result/ResultTableView";
 import { ToastModal } from "../components/modals/ToastModal";
 import { ConfirmDeleteModal } from "../components/modals/ConfirmDeleteModal";
 import { ConfirmReduceModal } from "../components/modals/ConfirmReduceModal";
-import { SchematicPreviewCard } from "../components/schematic/SchematicPreviewCard";
-import { ProjectInformationCard } from "../components/forms/project-info/ProjectInformationCard";
-import { SchematicEditorModal } from "../components/schematic/SchematicEditorModal";
-import {
-  fetchSalesforceProject,
-  isStructuralCalculationNG,
-  buildReportCoverFromProjectInfo,
-  getTodayLocalIsoDate,
-} from "../services/salesforceProjectService";
 import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
   getUnderGLDepthDeltaMm,
   adjustDirectObjectsForLowestHeight,
   adjustArmsForLowestHeight,
 } from "../utils/underGLStandardHandler";
-import {
-  useSchematicBridge,
-  DEFAULT_SCHEMATIC_URL,
-} from "../hooks/useSchematicBridge";
-import { mapInputToSchematicParameters } from "../utils/standardPoleSchematicMapper";
 import { notifyCalculationProgressChanged } from "../utils/calculationProgressEvent";
 import { resolveStandardHeightId } from "../services/poleStandardService";
 
@@ -409,8 +392,6 @@ export default function StructuralPage() {
     expandArm: (open) => setOpenSections((p) => ({ ...p, arm: open })),
   });
 
-  const resultsTableRef = useRef(null);
-
   // ─── STANDARD PRESET & GROUND POSITION ──────────────────────────────────────
   const standardPreset = useMemo(() => {
     try {
@@ -427,183 +408,9 @@ export default function StructuralPage() {
     condition?.groundPosition ||
     "onGL";
 
-  // ─── SCHEMATIC BRIDGE (Vector Schematic Engine) ──────────────────────────
-  const schematicIframeRef = useRef(null);
-  const [isSchematicEditorOpen, setIsSchematicEditorOpen] = useState(false);
-
-  const {
-    isReady: isSchematicReady,
-    isGenerating: isSchematicGenerating,
-    schematicData,
-    finalSvg: schematicFinalSvg,
-    isBlocked: isSchematicBlocked,
-    sendParameters: sendSchematicParameters,
-    resetToDefault: resetSchematicToDefault,
-    openEditor: openSchematicEditor,
-    updateData: updateSchematicData,
-  } = useSchematicBridge({
-    iframeRef: schematicIframeRef,
-    schematicUrl: DEFAULT_SCHEMATIC_URL,
-    projectType,
-    onApplied: () => {
-      setIsSchematicEditorOpen(false);
-    },
-    onCancel: () => {
-      setIsSchematicEditorOpen(false);
-    },
-  });
-
-  // ─── CALCULATED SCHEMATIC SNAPSHOT ─────────────────────────────────────────
-  // Snapshot parameter input yang terakhir dikalkulasi (Calculate Results).
-  // Skematik HANYA berubah saat kalkulasi baru dieksekusi, BUKAN secara reaktif
-  // saat user masih mengetik atau mengedit form (misal saat edit embedment length).
-  const [calculatedSchematicSnapshot, setCalculatedSchematicSnapshot] =
-    useState(() => ({
-      calcKey: calculation.calculationKey,
-      poles: poleForm.poles,
-      arms: armForm.arms,
-      directObjects: doForm.directObjects,
-      overheadWires: ohwForm.overheadWires,
-      condition,
-      poleConfig: poleConfigForm.poleConfig,
-      groundPosition: activeGroundPosition,
-      taperPoleStandard: poleStandardForm.taperPoleStandard,
-    }));
-
-  // Update snapshot skematik HANYA saat kalkulasi berhasil dijalankan
-  useEffect(() => {
-    if (calculation.isCalculated && calculation.calculationKey > 0) {
-      setCalculatedSchematicSnapshot({
-        calcKey: calculation.calculationKey,
-        poles: JSON.parse(JSON.stringify(poleForm.poles || [])),
-        arms: JSON.parse(JSON.stringify(armForm.arms || [])),
-        directObjects: JSON.parse(JSON.stringify(doForm.directObjects || [])),
-        overheadWires: JSON.parse(JSON.stringify(ohwForm.overheadWires || [])),
-        condition: JSON.parse(JSON.stringify(condition || {})),
-        poleConfig: JSON.parse(JSON.stringify(poleConfigForm.poleConfig || {})),
-        groundPosition: activeGroundPosition,
-        taperPoleStandard: poleStandardForm.taperPoleStandard
-          ? JSON.parse(JSON.stringify(poleStandardForm.taperPoleStandard))
-          : null,
-      });
-    }
-  }, [
-    calculation.calculationKey,
-    calculation.isCalculated,
-    activeGroundPosition,
-  ]);
-
-  const schematicParams = useMemo(() => {
-    if (!calculatedSchematicSnapshot) return null;
-    return mapInputToSchematicParameters({
-      poles: calculatedSchematicSnapshot.poles,
-      arms: calculatedSchematicSnapshot.arms,
-      directObjects: calculatedSchematicSnapshot.directObjects,
-      overheadWires: calculatedSchematicSnapshot.overheadWires,
-      condition: calculatedSchematicSnapshot.condition,
-      poleConfig: calculatedSchematicSnapshot.poleConfig,
-      groundPosition: calculatedSchematicSnapshot.groundPosition,
-      taperPoleStandard: calculatedSchematicSnapshot.taperPoleStandard,
-    });
-  }, [calculatedSchematicSnapshot]);
-
-  const lastProcessedCalcKeyRef = useRef(-1);
-
-  useEffect(() => {
-    if (!schematicParams || !isSchematicReady || !schematicParams.isSupported) {
-      return;
-    }
-
-    const hasSvg = Boolean(
-      schematicData?.generatedSvg || schematicData?.editedSvg,
-    );
-
-    const snapshotKey = calculatedSchematicSnapshot?.calcKey ?? 0;
-    const isNewCalculation =
-      snapshotKey > 0 && lastProcessedCalcKeyRef.current !== snapshotKey;
-
-    const needsInitialRender =
-      !hasSvg && lastProcessedCalcKeyRef.current === -1;
-
-    // Hanya generate ulang gambar skematik jika ada kalkulasi baru atau initial render
-    if (!isNewCalculation && !needsInitialRender) {
-      return;
-    }
-
-    lastProcessedCalcKeyRef.current = snapshotKey;
-
-    sendSchematicParameters(schematicParams.payload, {
-      standardId: schematicParams.standardId,
-      replaceManualEdit: isNewCalculation,
-    });
-  }, [
-    calculatedSchematicSnapshot?.calcKey,
-    isSchematicReady,
-    schematicParams,
-    schematicData?.generatedSvg,
-    schematicData?.editedSvg,
-    sendSchematicParameters,
-  ]);
-
-  const handleEditSchematic = useCallback(() => {
-    setIsSchematicEditorOpen(true);
-    openSchematicEditor();
-  }, [openSchematicEditor]);
-
-  const handleRegenerateSchematic = useCallback(() => {
-    if (schematicParams) {
-      resetSchematicToDefault(schematicParams.payload, {
-        standardId: schematicParams.standardId,
-      });
-    }
-  }, [resetSchematicToDefault, schematicParams]);
-
-  const previewSchematicSvg =
-    schematicData?.editedSvg || schematicData?.generatedSvg || "";
-
-  // Auto-scroll to calculation results table ONLY when calculation newly succeeds (calculationKey > 0)
-  useEffect(() => {
-    if (calculation.isCalculated && calculation.calculationKey > 0) {
-      const timer = setTimeout(() => {
-        resultsTableRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 150);
-      return () => clearTimeout(timer);
-    }
-  }, [calculation.calculationKey, calculation.isCalculated]);
-
-  const [isSchematicCalculating, setIsSchematicCalculating] = useState(false);
-
-  useEffect(() => {
-    if (
-      !isSchematicGenerating &&
-      isSchematicCalculating &&
-      !calculation.loading
-    ) {
-      setIsSchematicCalculating(false);
-    }
-  }, [isSchematicGenerating, isSchematicCalculating, calculation.loading]);
-
-  const isSchematicPreviewLoading = Boolean(
-    isSchematicGenerating || isSchematicCalculating || calculation.loading,
-  );
-
-  const [showCalcRequiredModal, setShowCalcRequiredModal] = useState(false);
-
-  // Close the calculation-required modal on Escape
-  useEffect(() => {
-    if (!showCalcRequiredModal) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") setShowCalcRequiredModal(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showCalcRequiredModal]);
-
   const handleCalculateClick = async () => {
-    if (isSavedToDb) return;
+    if (calculation.loading) return;
+
     const alreadyUpToDate = Boolean(
       calculation.isCalculated &&
       !calculation.isInputsChanged &&
@@ -611,21 +418,25 @@ export default function StructuralPage() {
       calculation.results?.length > 0 &&
       calculation.displayResult,
     );
-    if (alreadyUpToDate || calculation.loading) {
+
+    // Jika hasil sudah up-to-date (atau draft sudah terkunci & punya hasil), langsung buka halaman Result
+    if (alreadyUpToDate || (isSavedToDb && calculation.results?.length > 0)) {
+      navigate("/project-tools/result");
       return;
     }
 
+    if (isSavedToDb) return;
+
     try {
-      setIsSchematicCalculating(true);
       const isSuccess = await calculation.calculate();
       if (!isSuccess) {
         // Calculation did not succeed (validation failed or API error)
-        // Do NOT scroll or navigate to results table
-        setIsSchematicCalculating(false);
         return;
       }
+      navigate("/project-tools/result", {
+        state: { justCalculated: true, calcTimestamp: Date.now() },
+      });
     } catch {
-      setIsSchematicCalculating(false);
       // errors handled inside calculation hook
     }
   };
@@ -779,27 +590,8 @@ export default function StructuralPage() {
     }
   }, [armForm.arms]);
 
-  // ─── 4. SALESFORCE PROJECT INFORMATION & REPORT GENERATION ─────────────────
-  const report = useReport(projectType);
-  const projectInfoRef = useRef(null);
-  const [highlightSalesforceCard, setHighlightSalesforceCard] = useState(false);
-
-  const EMPTY_COVER_INPUT = useMemo(
-    () => ({
-      projectNo: "",
-      historyNo: "",
-      requestSubject: "",
-      reportNumber: "",
-      recipient: "",
-      title1: "",
-      title2: "",
-      title3: "",
-      date: "",
-    }),
-    [],
-  );
-
-  const [projectInfo, setProjectInfo] = useState(() => {
+  // ─── 4. SALESFORCE LOCK STATUS (Read-Only State for Saved Draft Banner) ────
+  const [projectInfo] = useState(() => {
     try {
       const saved = sessionStorage.getItem(
         `${projectType}_salesforceProjectInfo`,
@@ -809,38 +601,7 @@ export default function StructuralPage() {
       return null;
     }
   });
-  const [coverInput, setCoverInput] = useState(() => {
-    try {
-      const savedCover = sessionStorage.getItem(`${projectType}_coverInput`);
-      if (savedCover) {
-        return { ...EMPTY_COVER_INPUT, ...JSON.parse(savedCover) };
-      }
-      const savedSf = sessionStorage.getItem(
-        `${projectType}_salesforceProjectInfo`,
-      );
-      if (savedSf) {
-        const sf = JSON.parse(savedSf);
-        const sfReportNumber =
-          sf?.requestNo ||
-          (sf?.projectNo && sf?.historyNo
-            ? `${sf.projectNo}-${sf.historyNo}`
-            : sf?.projectNo || "");
-        return {
-          ...EMPTY_COVER_INPUT,
-          projectNo: sf?.projectNo || "",
-          historyNo: sf?.historyNo || "",
-          requestSubject: sf?.projectName || "",
-          reportNumber: sfReportNumber,
-          title1: "",
-          date: getTodayLocalIsoDate(),
-        };
-      }
-      return EMPTY_COVER_INPUT;
-    } catch {
-      return EMPTY_COVER_INPUT;
-    }
-  });
-  const [isSavedToDb, setIsSavedToDb] = useState(() => {
+  const [isSavedToDb] = useState(() => {
     try {
       return (
         sessionStorage.getItem(`${projectType}_salesforceProjectSaved`) ===
@@ -850,197 +611,15 @@ export default function StructuralPage() {
       return false;
     }
   });
-  const [isFetchingProject, setIsFetchingProject] = useState(false);
-  const [projectFetchError, setProjectFetchError] = useState("");
 
-  const isCalculationNG = useMemo(
-    () =>
-      isStructuralCalculationNG(calculation.results, calculation.displayResult),
-    [calculation.results, calculation.displayResult],
-  );
-
-  // Sinkronkan state Project Information, Cover Input & status Save ke sessionStorage
-  useEffect(() => {
-    try {
-      if (projectInfo) {
-        sessionStorage.setItem(
-          `${projectType}_salesforceProjectInfo`,
-          JSON.stringify(projectInfo),
-        );
-      } else {
-        sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
-      }
-      sessionStorage.setItem(
-        `${projectType}_coverInput`,
-        JSON.stringify(coverInput),
-      );
-      sessionStorage.setItem(
-        `${projectType}_salesforceProjectSaved`,
-        isSavedToDb ? "true" : "false",
-      );
-    } catch {}
-  }, [projectType, projectInfo, coverInput, isSavedToDb]);
-
-  // Sinkronkan Line 2 (OK/NG) otomatis jika hasil kalkulasi berubah dan Line 2 masih memakai nilai otomatis
-  useEffect(() => {
-    if (!projectInfo?.requestId || isSavedToDb) return;
-    setCoverInput((prev) => {
-      if (
-        prev.title2 === "強度検討" ||
-        prev.title2 === "【強度 N.G】" ||
-        prev.title2 === ""
-      ) {
-        const nextTitle2 = isCalculationNG ? "【強度 N.G】" : "強度検討";
-        if (prev.title2 !== nextTitle2) {
-          return { ...prev, title2: nextTitle2 };
-        }
-      }
-      return prev;
-    });
-  }, [isCalculationNG, projectInfo?.requestId, isSavedToDb]);
-
-  // Saat user diarahkan dari Report page (karena belum Get Salesforce Data),
-  // otomatis scroll tepat ke section Salesforce Data & highlight tombolnya.
-  const salesforceFocusTimersRef = useRef([]);
-  useEffect(() => {
-    return () => {
-      salesforceFocusTimersRef.current.forEach((id) => clearTimeout(id));
-    };
-  }, []);
-
+  // Jika ada redirect lama dengan state.focusSalesforce ke /structural, teruskan ke halaman Result
   useEffect(() => {
     if (!location.state?.focusSalesforce) return;
-    setHighlightSalesforceCard(true);
-    navigate(location.pathname, { replace: true, state: null });
-
-    const scrollTimer = setTimeout(() => {
-      projectInfoRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 150);
-
-    const highlightTimer = setTimeout(() => {
-      setHighlightSalesforceCard(false);
-    }, 2400);
-
-    salesforceFocusTimersRef.current.push(scrollTimer, highlightTimer);
-  }, [location.state?.focusSalesforce, location.pathname, navigate]);
-
-  const handleFetchProject = async ({
-    projectNo,
-    historyNo,
-    preserveExistingOnError = false,
-  }) => {
-    if (isSavedToDb) return false;
-    setIsFetchingProject(true);
-    setProjectFetchError("");
-    try {
-      const res = await fetchSalesforceProject({ projectNo, historyNo });
-      if (!res?.found) {
-        if (!preserveExistingOnError) {
-          setProjectInfo(null);
-          setIsSavedToDb(false);
-        }
-        setProjectFetchError(
-          res?.message ||
-            "Project data not found for the entered Project No and History No.",
-        );
-        return false;
-      }
-      setProjectInfo(res.data);
-      const fetchedProjectNo = res.data.projectNo || projectNo;
-      const fetchedHistoryNo = res.data.historyNo || historyNo;
-      const fetchedReportNumber =
-        res.data.requestNo ||
-        (fetchedProjectNo && fetchedHistoryNo
-          ? `${fetchedProjectNo}-${fetchedHistoryNo}`
-          : fetchedProjectNo || "");
-      setCoverInput({
-        ...EMPTY_COVER_INPUT,
-        projectNo: fetchedProjectNo,
-        historyNo: fetchedHistoryNo,
-        requestSubject: res.data.projectName || "",
-        reportNumber: fetchedReportNumber,
-        recipient: "",
-        title1: "",
-        title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
-        title3: "",
-        date: getTodayLocalIsoDate(),
-      });
-      setIsSavedToDb(false);
-      setProjectFetchError("");
-      return true;
-    } catch (err) {
-      const detail = err?.response?.data?.detail;
-      const errMsg =
-        typeof detail === "string"
-          ? detail
-          : Array.isArray(detail)
-            ? detail.map((d) => d?.msg || "Invalid request").join(", ")
-            : err?.response?.data?.message ||
-              err?.message ||
-              "Failed to fetch project data from Salesforce.";
-      setProjectFetchError(errMsg);
-      return false;
-    } finally {
-      setIsFetchingProject(false);
-    }
-  };
-
-  const handleChangeProjectField = (field, value) => {
-    if (isSavedToDb) return;
-    setProjectInfo((prev) => (prev ? { ...prev, [field]: value } : prev));
-  };
-
-  const handleChangeCoverField = (field, value) => {
-    if (isSavedToDb) return;
-    if (field === "projectNo" || field === "historyNo") {
-      setProjectInfo(null);
-      setProjectFetchError("");
-      setCoverInput((prev) => ({
-        ...prev,
-        [field]: value,
-        requestSubject: "",
-      }));
-      return;
-    }
-    setCoverInput((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleClearProject = () => {
-    if (isSavedToDb) return;
-    setProjectInfo(null);
-    setCoverInput(EMPTY_COVER_INPUT);
-    setIsSavedToDb(false);
-    setProjectFetchError("");
-    try {
-      sessionStorage.removeItem(`${projectType}_salesforceProjectInfo`);
-      sessionStorage.removeItem(`${projectType}_salesforceProjectSaved`);
-      sessionStorage.removeItem(`${projectType}_coverInput`);
-    } catch {}
-  };
-
-  const handleGenerateReport = async () => {
-    if (calculation.loading || report.isGeneratingReport) {
-      return;
-    }
-    if (!calculation.isCalculated || calculation.isInputsChanged) {
-      setShowCalcRequiredModal(true);
-      return;
-    }
-    const coverOverride = buildReportCoverFromProjectInfo(projectInfo, {
-      isNG: isCalculationNG,
-      isSavedToDb,
-      coverInput,
+    navigate("/project-tools/result", {
+      replace: true,
+      state: { focusSalesforce: true },
     });
-
-    await report.makeReport({
-      isCalculated: true,
-      coverOverride,
-      showToast: (msg, type) => calculation.setToast({ message: msg, type }),
-    });
-  };
+  }, [location.state?.focusSalesforce, navigate]);
 
   const handleSelectDesignStandard = (std) => {
     setSelectedStandardTab(std.id);
@@ -5597,17 +5176,19 @@ export default function StructuralPage() {
         )}
       </div>
 
-      {/* ── ACTION BUTTON: Calculate / Recalculate Results (Above Results Table) ── */}
+      {/* ── ACTION BUTTON: Calculate / Recalculate / View Results ── */}
       <div className="mt-8 flex items-center justify-end gap-3 pt-[30px] border-t border-gray-200">
         <button
           type="button"
           onClick={handleCalculateClick}
-          disabled={calculation.loading || isCalculationUpToDate || isSavedToDb}
+          disabled={
+            calculation.loading || (isSavedToDb && !hasCalculationResults)
+          }
           title={
-            isSavedToDb
+            isSavedToDb && !hasCalculationResults
               ? "This calculation draft has been saved and locked."
-              : isCalculationUpToDate
-                ? "Calculation results are already up to date with the current inputs."
+              : isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
+                ? "View calculated structural results"
                 : needsRecalculate
                   ? "Input values have changed. Click to recalculate results."
                   : "Calculate structural results"
@@ -5615,7 +5196,7 @@ export default function StructuralPage() {
           className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
             calculation.loading
               ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
-              : isSavedToDb || isCalculationUpToDate
+              : isSavedToDb && !hasCalculationResults
                 ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
                 : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
           }`}
@@ -5626,6 +5207,12 @@ export default function StructuralPage() {
               <span>
                 {hasCalculationResults ? "Recalculating..." : "Calculating..."}
               </span>
+            </>
+          ) : isCalculationUpToDate ||
+            (isSavedToDb && hasCalculationResults) ? (
+            <>
+              <span>View Results</span>
+              <ArrowRight className="w-4 h-4" />
             </>
           ) : isSavedToDb ? (
             <>
@@ -5645,134 +5232,6 @@ export default function StructuralPage() {
           )}
         </button>
       </div>
-
-      {/* ── CALCULATION RESULTS TABLE, SCHEMATIC PREVIEW & PROJECT INFORMATION ── */}
-      {hasCalculationResults && (
-        <div
-          ref={resultsTableRef}
-          id="calculation-results-section"
-          className="mt-[30px] space-y-[30px] scroll-mt-6"
-        >
-          <ResultsTableView
-            results={calculation.results}
-            display={calculation.displayResult}
-            calculationKey={calculation.calculationKey}
-          />
-
-          {/* ── SALESFORCE DATA CARD (Always visible below results) ── */}
-          <ProjectInformationCard
-            sectionRef={projectInfoRef}
-            projectInfo={projectInfo}
-            coverInput={coverInput}
-            isFetching={isFetchingProject}
-            fetchError={projectFetchError}
-            isSavedToDb={isSavedToDb}
-            highlight={highlightSalesforceCard}
-            onFetchProject={handleFetchProject}
-            onChangeField={handleChangeProjectField}
-            onChangeCoverField={handleChangeCoverField}
-            onClearProject={handleClearProject}
-            onClearFetchError={() => setProjectFetchError("")}
-          />
-
-          {/* ── ACTION BUTTON SECTION: Generate Report ── */}
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={handleGenerateReport}
-              disabled={report.isGeneratingReport || calculation.loading}
-              aria-disabled={!isReadyToReport}
-              className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
-                isReadyToReport && !report.isGeneratingReport
-                  ? "bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
-                  : report.isGeneratingReport || calculation.loading
-                    ? "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
-                    : "bg-gray-200 text-gray-500 border border-gray-300 hover:bg-gray-200/80 cursor-pointer"
-              }`}
-              title={
-                !calculation.isCalculated
-                  ? "Please calculate results first before generating the report."
-                  : calculation.isInputsChanged
-                    ? "Input values have changed. Please recalculate results first."
-                    : "Generate Report"
-              }
-            >
-              {report.isGeneratingReport ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Generating Report...</span>
-                </>
-              ) : (
-                <>
-                  <span>Generate Report</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* ── SCHEMATIC PREVIEW CARD ── */}
-          <SchematicPreviewCard
-            svg={previewSchematicSvg}
-            isGenerating={isSchematicPreviewLoading}
-            isReady={isSchematicReady}
-            isSupported={schematicParams?.isSupported ?? true}
-            unsupportedMessage={schematicParams?.unsupportedReason}
-          />
-        </div>
-      )}
-
-      {/* Floating Prompt if manual SVG edit is preserved after new calculation */}
-      {isSchematicBlocked && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-white border border-amber-300 rounded-md shadow-xl p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-gray-700">
-              <p className="font-semibold text-gray-900 mb-1">
-                Manual Edits Preserved
-              </p>
-              <p>
-                Previous manual SVG edits were kept. Would you like to overwrite
-                them with the new calculation parameters?
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-1 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={() => updateSchematicData({ isBlocked: false })}
-              className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
-            >
-              Keep Manual Edits
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (schematicParams) {
-                  sendSchematicParameters(schematicParams.payload, {
-                    standardId: schematicParams.standardId,
-                    replaceManualEdit: true,
-                  });
-                }
-              }}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-[#0d3b66] hover:bg-[#0a2e50] rounded-md transition-colors shadow-xs cursor-pointer"
-            >
-              Overwrite & Apply
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Schematic SVG-Edit Modal (Iframe always mounted & ready in background) */}
-      <SchematicEditorModal
-        isOpen={isSchematicEditorOpen}
-        onClose={() => setIsSchematicEditorOpen(false)}
-        iframeRef={schematicIframeRef}
-        schematicUrl={DEFAULT_SCHEMATIC_URL}
-        onOpenEditor={openSchematicEditor}
-        onReset={handleRegenerateSchematic}
-        isEdited={Boolean(schematicData?.editedSvg)}
-      />
 
       {/* Confirm Delete Modal */}
       <ConfirmDeleteModal
@@ -5819,83 +5278,6 @@ export default function StructuralPage() {
         toast={calculation.toast}
         onClose={() => calculation.setToast(null)}
       />
-
-      {/* Calculation / Recalculation Required Modal when clicking Generate Report prematurely */}
-      {createPortal(
-        <AnimatePresence>
-          {showCalcRequiredModal && (
-            <div className="fixed inset-0 z-[1000] flex items-center justify-center px-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={() => setShowCalcRequiredModal(false)}
-                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm cursor-pointer"
-              />
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="calc-required-modal-title"
-                initial={{ opacity: 0, scale: 0.94, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 8 }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative w-full max-w-[420px] bg-white rounded-md border border-slate-200/80 shadow-[0_24px_50px_-12px_rgba(15,23,42,0.18)] p-6 sm:p-7"
-              >
-                <div className="flex flex-col items-center text-center">
-                  <div className="w-14 h-14 mb-4 rounded-full bg-amber-50 border border-amber-200/80 flex items-center justify-center">
-                    <AlertCircle className="w-7 h-7 text-amber-500" />
-                  </div>
-                  <h3
-                    id="calc-required-modal-title"
-                    className="text-base sm:text-lg font-semibold text-slate-900 mb-2"
-                  >
-                    {needsRecalculate
-                      ? "Recalculation Required"
-                      : "Calculation Required"}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
-                    {needsRecalculate
-                      ? "Your input values have changed since the last calculation. Please recalculate the structural results before generating the report."
-                      : "Please calculate the structural results first before generating the report."}
-                  </p>
-                  <div className="flex items-center gap-3 w-full">
-                    <button
-                      type="button"
-                      onClick={() => setShowCalcRequiredModal(false)}
-                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowCalcRequiredModal(false);
-                        handleCalculateClick();
-                      }}
-                      className="flex-1 px-4 py-2.5 rounded text-xs sm:text-sm font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {needsRecalculate ? (
-                        <>
-                          <RotateCcw className="w-4 h-4" />
-                          <span>Recalculate Now</span>
-                        </>
-                      ) : (
-                        <>
-                          <Calculator className="w-4 h-4" />
-                          <span>Calculate Now</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
     </div>
   );
 }

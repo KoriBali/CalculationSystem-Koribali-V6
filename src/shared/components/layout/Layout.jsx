@@ -113,6 +113,7 @@ export default function Layout() {
       .split("/")[0];
     const stepLabelMap = {
       structural: "Calculation",
+      result: "Result",
       opening: "Opening",
       baseplate: "Baseplate",
       foundation: "Foundation",
@@ -127,7 +128,13 @@ export default function Layout() {
     if (rawStep === "report") {
       currentTitle = {
         global: "Calculation",
-        stage: "Report",
+        stage: "Result",
+        substage: "Report",
+      };
+    } else if (rawStep === "result") {
+      currentTitle = {
+        global: "Calculation",
+        stage: "Result",
         substage: null,
       };
     } else {
@@ -301,15 +308,21 @@ export default function Layout() {
       leaveNewRequest("/projects/new");
       return;
     }
-    if (isProjectTools && projectToolsMatch) {
-      const typeSlug = projectToolsMatch[1];
-      const isDrawing = (projectToolsMatch[2] || "").startsWith("drawing");
-      navigate(
-        isDrawing
-          ? `/project-tools/${typeSlug}/drawing/drawing-setup`
-          : `/project-tools/${typeSlug}/initial`,
-      );
-      return;
+    if (isProjectTools) {
+      if (location.pathname.startsWith("/project-tools/report")) {
+        navigate("/project-tools/result");
+        return;
+      }
+      if (projectToolsMatch) {
+        const typeSlug = projectToolsMatch[1];
+        const isDrawing = (projectToolsMatch[2] || "").startsWith("drawing");
+        navigate(
+          isDrawing
+            ? `/project-tools/${typeSlug}/drawing/drawing-setup`
+            : `/project-tools/${typeSlug}/initial`,
+        );
+        return;
+      }
     }
     const parts = location.pathname.split("/").filter(Boolean);
     if (
@@ -340,7 +353,10 @@ export default function Layout() {
   // without that, default page.
   const getMenuPath = (path) => {
     if (path === "/project-tools") {
-      if (location.pathname.startsWith("/project-tools/structural")) {
+      if (
+        location.pathname.startsWith("/project-tools/structural") ||
+        location.pathname.startsWith("/project-tools/result")
+      ) {
         return "/project-tools";
       }
       const lastTools = lastProjectToolsPath();
@@ -531,8 +547,10 @@ export default function Layout() {
         </main>
       </div>
 
-      {(/^\/project-tools\/(structural|report)(\/|$)/.test(location.pathname) ||
-        /^\/project-tools\/[^/]+\/(structural|pole|report)(\/|$)/.test(
+      {(/^\/project-tools\/(structural|result|report)(\/|$)/.test(
+        location.pathname,
+      ) ||
+        /^\/project-tools\/[^/]+\/(structural|pole|result|report)(\/|$)/.test(
           location.pathname,
         )) && <ScrollToTopButton />}
     </div>

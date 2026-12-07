@@ -10,6 +10,7 @@ import ScrollToTop from "../shared/components/ScroolTop";
 import LoginPage from "../pages/LoginPage";
 import ProjectToolsPage from "../features/calculations/pages/ProjectToolsPage";
 import StructuralPage from "../features/calculations/pages/StructuralPage";
+import CalculationResultPage from "../features/calculations/pages/CalculationResultPage";
 import OpeningFormPage from "../features/calculations/pages/steps/OpeningStep";
 import BaseplateFormPage from "../features/calculations/pages/steps/BaseplateStep";
 import FoundationFormPage from "../features/calculations/pages/steps/FoundationStep";
@@ -34,6 +35,7 @@ export default function AppRoutes() {
             <Route path="project-tools">
               <Route index element={<ProjectToolsPage />} />
               <Route path="structural" element={<StructuralPage />} />
+              <Route path="result" element={<CalculationResultPage />} />
               <Route path="opening" element={<OpeningFormPage />} />
               <Route path="baseplate" element={<BaseplateFormPage />} />
               <Route path="foundation" element={<FoundationFormPage />} />
@@ -43,6 +45,7 @@ export default function AppRoutes() {
                 <Route index element={<Navigate to="structural" replace />} />
                 <Route path="setup" element={<Navigate to="/project-tools" replace />} />
                 <Route path="structural" element={<StructuralPage />} />
+                <Route path="result" element={<CalculationResultPage />} />
                 <Route element={<SessionGuard />}>
                   <Route path="initial" element={<Navigate to="/project-tools/structural" replace />} />
                   <Route path="pole" element={<StructuralPage />} />

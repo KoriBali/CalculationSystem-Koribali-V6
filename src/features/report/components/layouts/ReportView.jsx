@@ -1271,7 +1271,7 @@ export function ReportView() {
 
   const onBackCalculation = () => {
     if (location.pathname.startsWith("/project-tools")) {
-      navigate("/project-tools/structural");
+      navigate("/project-tools/result");
       return;
     }
     if (projectType && draftId) {
@@ -1358,7 +1358,7 @@ export function ReportView() {
 
   const handleGoToSalesforceData = () => {
     setShowSalesforceRequiredModal(false);
-    navigate("/project-tools/structural", {
+    navigate("/project-tools/result", {
       state: { focusSalesforce: true },
     });
   };
@@ -1906,10 +1906,10 @@ export function ReportView() {
                 <button
                   onClick={onBackCalculation}
                   className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                  title="Back to Calculation"
+                  title="Back to Result"
                 >
                   <ArrowLeft className="w-4 h-4 shrink-0" />
-                  <span>Back to Calculation</span>
+                  <span>Back to Result</span>
                 </button>
               ) : (
                 <>
@@ -2178,9 +2178,7 @@ export function ReportView() {
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
                     This calculation cannot be submitted yet because no
                     Salesforce project is linked. Please go to the{" "}
-                    <span className="font-medium text-slate-800">
-                      Structural
-                    </span>{" "}
+                    <span className="font-medium text-slate-800">Result</span>{" "}
                     page, enter your Project No. and History No., and click{" "}
                     <span className="font-medium text-slate-800">
                       Get Salesforce Data
