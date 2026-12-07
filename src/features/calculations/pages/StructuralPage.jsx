@@ -2575,10 +2575,11 @@ export default function StructuralPage() {
                               <button
                                 type="button"
                                 onClick={() => handleResetPole(idx)}
-                                className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                className="px-2.5 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                 title="Reset Pole"
                               >
-                                Reset
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Reset</span>
                               </button>
                               {poleForm.poles.length > 1 && (
                                 <button
@@ -2588,10 +2589,11 @@ export default function StructuralPage() {
                                       handleDeletePole(idx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Delete Pole"
                                 >
-                                  Delete
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
                                 </button>
                               )}
                             </div>
@@ -3158,10 +3160,11 @@ export default function StructuralPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleResetDo(idx)}
-                                  className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Reset Direct Object"
                                 >
-                                  Reset
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Reset</span>
                                 </button>
                                 <button
                                   type="button"
@@ -3170,10 +3173,11 @@ export default function StructuralPage() {
                                       handleDeleteDo(idx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Delete Direct Object"
                                 >
-                                  Delete
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
                                 </button>
                               </div>
                             )}
@@ -3665,9 +3669,11 @@ export default function StructuralPage() {
                               <button
                                 type="button"
                                 onClick={() => handleResetOhw(idx)}
-                                className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                className="px-2.5 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
+                                title="Reset Overhead Wire"
                               >
-                                Reset
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Reset</span>
                               </button>
                               {!isStandard && (
                                 <button
@@ -3677,10 +3683,11 @@ export default function StructuralPage() {
                                       handleDeleteOhw(idx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Delete Overhead Wire"
                                 >
-                                  Delete
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
                                 </button>
                               )}
                             </div>
@@ -4244,10 +4251,11 @@ export default function StructuralPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleResetArm(armIdx)}
-                                  className="px-3 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Reset Arm"
                                 >
-                                  Reset
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Reset</span>
                                 </button>
                                 <button
                                   type="button"
@@ -4256,10 +4264,11 @@ export default function StructuralPage() {
                                       handleDeleteArm(armIdx),
                                     )
                                   }
-                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                   title="Delete Arm"
                                 >
-                                  Delete Arm
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Arm</span>
                                 </button>
                               </div>
                             )}
@@ -4790,10 +4799,11 @@ export default function StructuralPage() {
                                               onClick={() =>
                                                 handleResetAo(armIdx, aoIdx)
                                               }
-                                              className="px-2.5 py-0.5 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-[11px] font-medium transition-colors cursor-pointer"
+                                              className="px-2 py-0.5 border border-red-300 bg-white hover:bg-red-50 rounded text-red-500 hover:text-red-600 text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                               title="Reset Arm Object"
                                             >
-                                              Reset
+                                              <RotateCcw className="w-3 h-3" />
+                                              <span>Reset</span>
                                             </button>
                                             <button
                                               type="button"
@@ -4807,10 +4817,11 @@ export default function StructuralPage() {
                                                     ),
                                                 )
                                               }
-                                              className="px-2 py-0.5 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-[11px] font-medium transition-colors cursor-pointer"
+                                              className="px-2 py-0.5 border border-red-200 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded text-red-600 text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
                                               title="Delete Arm Object"
                                             >
-                                              Delete Object
+                                              <Trash2 className="w-3 h-3" />
+                                              <span>Delete Object</span>
                                             </button>
                                           </div>
                                         )}
