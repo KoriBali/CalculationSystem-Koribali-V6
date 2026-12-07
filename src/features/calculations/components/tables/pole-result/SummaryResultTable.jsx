@@ -58,37 +58,29 @@ const WIND_CONDITIONS = [
 function ConditionTable({ label, rows, calculationKey = 0 }) {
   return (
     <div className="mb-8 last:mb-0">
-      {/* Condition divider */}
-      <div className="flex items-center mt-6 mb-4">
-        <div className="flex-1 h-px bg-gray-200" />
-        <h4 className="mx-4 px-3 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded border border-gray-200 whitespace-nowrap">
-          {label}
-        </h4>
-        <div className="flex-1 h-px bg-gray-200" />
-      </div>
+      {/* Condition divider (Direct Wind temporarily hidden) */}
+      {false && (
+        <div className="flex items-center mt-6 mb-4">
+          <div className="flex-1 h-px bg-gray-200" />
+          <h4 className="mx-4 px-3 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded border border-gray-200 whitespace-nowrap">
+            {label}
+          </h4>
+          <div className="flex-1 h-px bg-gray-200" />
+        </div>
+      )}
 
-      {/* Table container */}
-      <div className="overflow-x-auto rounded border border-gray-300 bg-white">
-        <table className="min-w-full table-fixed text-sm hp:text-[10px]">
-          <colgroup>
-            <col className="w-12" />
-            <col className="w-[32%]" />
-            <col className="w-[20%]" />
-            <col className="w-[38%]" />
-          </colgroup>
-
+      {/* Table container (dynamic width based on content) */}
+      <div className="w-fit max-w-full overflow-x-auto rounded border border-gray-300 bg-white">
+        <table className="w-auto table-auto text-sm hp:text-[10px]">
           <thead>
             <tr className="bg-slate-100 border-b border-gray-300 divide-x divide-gray-300">
-              <th className="px-4 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500">
+              <th className="px-4 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
                 No
               </th>
-              <th className="px-4 py-3 hp:px-3 hp:py-2 text-left font-semibold hp:font-medium text-slate-500">
+              <th className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-left font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
                 Description
               </th>
-              <th className="px-4 py-3 hp:px-3 hp:py-2 text-right font-semibold hp:font-medium text-slate-500">
-                Safety Factor
-              </th>
-              <th className="px-4 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500">
+              <th className="px-5 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
                 Result
               </th>
             </tr>
@@ -108,29 +100,21 @@ function ConditionTable({ label, rows, calculationKey = 0 }) {
               return (
                 <motion.tr
                   key={`${calculationKey}-${i}-${row.description}`}
-                  initial={{ opacity: 0.35, backgroundColor: "rgba(224, 242, 254, 0.5)" }}
+                  initial={{
+                    opacity: 0.35,
+                    backgroundColor: "rgba(224, 242, 254, 0.5)",
+                  }}
                   animate={{ opacity: 1, backgroundColor: "transparent" }}
                   transition={{ duration: 0.45, delay: i * 0.04 }}
                   className="border-b border-gray-300 last:border-b-0 divide-x divide-gray-200 hover:bg-slate-50/60 transition-colors"
                 >
-                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-center text-slate-500 tabular-nums">
+                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-center text-slate-500 tabular-nums whitespace-nowrap">
                     {i + 1}
                   </td>
-                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-slate-700 truncate font-medium">
+                  <td className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-slate-700 font-medium whitespace-nowrap">
                     {row.description}
                   </td>
-                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-right text-slate-700 tabular-nums font-semibold">
-                    <motion.span
-                      key={`${calculationKey}-${safetyFactor ?? "none"}`}
-                      initial={{ scale: 1.18, color: "#0284c7" }}
-                      animate={{ scale: 1, color: "#1e293b" }}
-                      transition={{ duration: 0.35 }}
-                      className="inline-block"
-                    >
-                      {safetyFactor != null ? safetyFactor : "-"}
-                    </motion.span>
-                  </td>
-                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-center">
+                  <td className="px-5 py-3 hp:px-3 hp:py-2 text-center whitespace-nowrap">
                     <motion.div
                       key={`${calculationKey}-${safetyFactor ?? "none"}`}
                       initial={{ scale: 0.88, opacity: 0.6 }}
@@ -151,27 +135,36 @@ function ConditionTable({ label, rows, calculationKey = 0 }) {
   );
 }
 
-export function SummaryResultTable({ resultPole, display = null, isOldJil = null, calculationKey = 0 }) {
-  const detectedOldJil = isOldJil ?? (() => {
-    try {
-      const cond = JSON.parse(
-        sessionStorage.getItem("lighting-project_condition") ||
-        sessionStorage.getItem("condition") ||
-        "{}"
-      );
-      const std = String(cond.designStandard || cond.standard || "").toLowerCase();
-      return (
-        (std.includes("jil") ||
-          std.includes("lighting") ||
-          std === "old_lighting_pole" ||
-          std === "old_jil" ||
-          std === "jil") &&
-        !std.includes("new")
-      );
-    } catch {
-      return false;
-    }
-  })();
+export function SummaryResultTable({
+  resultPole,
+  display = null,
+  isOldJil = null,
+  calculationKey = 0,
+}) {
+  const detectedOldJil =
+    isOldJil ??
+    (() => {
+      try {
+        const cond = JSON.parse(
+          sessionStorage.getItem("lighting-project_condition") ||
+            sessionStorage.getItem("condition") ||
+            "{}",
+        );
+        const std = String(
+          cond.designStandard || cond.standard || "",
+        ).toLowerCase();
+        return (
+          (std.includes("jil") ||
+            std.includes("lighting") ||
+            std === "old_lighting_pole" ||
+            std === "old_jil" ||
+            std === "jil") &&
+          !std.includes("new")
+        );
+      } catch {
+        return false;
+      }
+    })();
 
   const conditionsToRender = detectedOldJil ? ["Direct Wind"] : WIND_CONDITIONS;
 
@@ -204,8 +197,7 @@ export function SummaryResultTable({ resultPole, display = null, isOldJil = null
           const sf =
             rawRatio != null && !Number.isNaN(Number(rawRatio))
               ? Number(Number(rawRatio).toFixed(3))
-              : resultPole?.[pIdx]?.safetyFactor ??
-                null;
+              : (resultPole?.[pIdx]?.safetyFactor ?? null);
           const desc =
             pos.name ||
             pos.evaluatedPoleName ||
@@ -233,24 +225,15 @@ export function SummaryResultTable({ resultPole, display = null, isOldJil = null
         });
 
   return (
-    <div className="mx-6 my-6 hp:mx-2 hp:mt-4 hp:mb-8">
-      <div className="bg-white rounded border border-gray-300 p-5 hp:p-4">
-        {/* Header Tabel Tunggal */}
-        <div className="flex items-center gap-2">
-          <h3 className="text-gray-900 font-semibold text-sm hp:text-xs leading-tight">
-            Structural Evaluation
-          </h3>
-        </div>
-
-        {conditionsToRender.map((label) => (
-          <ConditionTable
-            key={label}
-            label={label}
-            rows={rows}
-            calculationKey={calculationKey}
-          />
-        ))}
-      </div>
+    <div className="p-6 hp:p-4">
+      {conditionsToRender.map((label) => (
+        <ConditionTable
+          key={label}
+          label={label}
+          rows={rows}
+          calculationKey={calculationKey}
+        />
+      ))}
     </div>
   );
 }

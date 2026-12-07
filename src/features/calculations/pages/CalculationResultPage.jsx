@@ -177,7 +177,7 @@ export default function CalculationResultPage() {
           historyNo: sf?.historyNo || "",
           requestSubject: sf?.projectName || "",
           reportNumber: sfReportNumber,
-          title1: "",
+          title1: sf?.projectName || "",
           date: getTodayLocalIsoDate(),
         };
       }
@@ -305,7 +305,7 @@ export default function CalculationResultPage() {
         requestSubject: res.data.projectName || "",
         reportNumber: fetchedReportNumber,
         recipient: "",
-        title1: "",
+        title1: res.data.projectName || "",
         title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
         title3: "",
         date: getTodayLocalIsoDate(),
@@ -514,7 +514,7 @@ export default function CalculationResultPage() {
   const calculationKey = Number(location.state?.calcTimestamp || 1);
 
   return (
-    <div className="min-h-screen w-full mx-auto pb-16">
+    <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
       <Helmet>
         <title>Calculation Result | Pole Calculation</title>
       </Helmet>

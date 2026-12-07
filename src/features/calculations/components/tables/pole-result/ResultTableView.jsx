@@ -20,11 +20,8 @@ export function ResultsTableView({
         </div>
         <div>
           <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
-            Calculation Results
+            Summary
           </h2>
-          <p className="text-gray-500 text-sm hp:text-xs font-normal hp:hidden">
-            Comprehensive structural analysis output
-          </p>
         </div>
       </div>
 

@@ -921,7 +921,8 @@ export default function StructuralPage() {
         return prev.map((pole, idx) => {
           if (idx !== 0 && idx !== lastIdx) return pole;
           const basePole = basePoles[idx];
-          const rawBase = basePole?.zHeight ?? basePole?.height ?? pole?.zHeight;
+          const rawBase =
+            basePole?.zHeight ?? basePole?.height ?? pole?.zHeight;
           if (rawBase === "" || rawBase == null) return pole;
           const baseH = Number(rawBase);
           if (Number.isNaN(baseH)) return pole;
@@ -2296,8 +2297,8 @@ export default function StructuralPage() {
               )}
 
               {/* ── Sub-section 1: Lowest Height Position ── */}
-              <div className="border border-gray-200 rounded p-4 bg-white">
-                <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                       <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
@@ -2317,92 +2318,97 @@ export default function StructuralPage() {
                   )}
                 </div>
 
-                {/* Input Pojok Kiri */}
-                <div className="mb-4">
-                  <label
-                    htmlFor="lowestHeight"
-                    className="block text-xs md:text-sm text-gray-700 mb-1.5"
-                  >
-                    Lowest Height{" "}
-                    <span className="text-red-500 font-semibold">*</span>
-                  </label>
-                  <div className="relative w-44">
-                    <input
-                      id="lowestHeight"
-                      type="number"
-                      disabled={isOnGL}
-                      readOnly={isOnGL}
-                      min={isUnderGL ? -300 : undefined}
-                      max={isUnderGL ? -1 : undefined}
-                      placeholder={isUnderGL ? "-300" : "0"}
-                      value={
-                        isOnGL
-                          ? "0"
-                          : (poleConfigForm.poleConfig?.lowestHeight ?? "")
-                      }
-                      onChange={(e) => {
-                        if (isOnGL) return;
-                        const val = e.target.value;
-                        poleConfigForm.updatePoleConfig({
-                          lowestHeight: val,
-                        });
-                        if (isUnderGL) {
-                          if (val !== "" && val !== "-") {
-                            const num = Number(val);
-                            if (
-                              !Number.isNaN(num) &&
-                              (num > -1 || num < -300)
-                            ) {
-                              poleConfigForm.setPoleConfigErrors((prev) => ({
-                                ...prev,
-                                lowestHeight: "Must be between -1 and -300 mm",
-                              }));
-                              return;
-                            }
-                            if (!Number.isNaN(num)) {
-                              applyUnderGLHeightAdjustment(val);
+                <div className="border border-gray-200 rounded p-4 bg-white">
+                  {/* Input Pojok Kiri */}
+                  <div className="mb-4">
+                    <label
+                      htmlFor="lowestHeight"
+                      className="block text-xs md:text-sm text-gray-700 mb-1.5"
+                    >
+                      Lowest Height{" "}
+                      <span className="text-red-500 font-semibold">*</span>
+                    </label>
+                    <div className="relative w-44">
+                      <input
+                        id="lowestHeight"
+                        type="number"
+                        disabled={isOnGL}
+                        readOnly={isOnGL}
+                        min={isUnderGL ? -300 : undefined}
+                        max={isUnderGL ? -1 : undefined}
+                        placeholder={isUnderGL ? "-300" : "0"}
+                        value={
+                          isOnGL
+                            ? "0"
+                            : (poleConfigForm.poleConfig?.lowestHeight ?? "")
+                        }
+                        onChange={(e) => {
+                          if (isOnGL) return;
+                          const val = e.target.value;
+                          poleConfigForm.updatePoleConfig({
+                            lowestHeight: val,
+                          });
+                          if (isUnderGL) {
+                            if (val !== "" && val !== "-") {
+                              const num = Number(val);
+                              if (
+                                !Number.isNaN(num) &&
+                                (num > -1 || num < -300)
+                              ) {
+                                poleConfigForm.setPoleConfigErrors((prev) => ({
+                                  ...prev,
+                                  lowestHeight:
+                                    "Must be between -1 and -300 mm",
+                                }));
+                                return;
+                              }
+                              if (!Number.isNaN(num)) {
+                                applyUnderGLHeightAdjustment(val);
+                              }
                             }
                           }
-                        }
-                        if (poleConfigForm.poleConfigErrors?.lowestHeight) {
-                          poleConfigForm.setPoleConfigErrors((prev) => {
-                            const next = { ...prev };
-                            delete next.lowestHeight;
-                            return next;
-                          });
-                        }
-                      }}
-                      className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 ${
-                        !isOnGL && poleConfigForm.poleConfigErrors?.lowestHeight
-                          ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                          : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
-                      }`}
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
-                    </span>
+                          if (poleConfigForm.poleConfigErrors?.lowestHeight) {
+                            poleConfigForm.setPoleConfigErrors((prev) => {
+                              const next = { ...prev };
+                              delete next.lowestHeight;
+                              return next;
+                            });
+                          }
+                        }}
+                        className={`w-full h-10 pl-3 md:pl-4 pr-12 rounded-md border text-xs md:text-sm outline-none transition-all disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 ${
+                          !isOnGL &&
+                          poleConfigForm.poleConfigErrors?.lowestHeight
+                            ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                            : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                        }`}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                        mm
+                      </span>
+                    </div>
+
+                    {!isOnGL &&
+                      poleConfigForm.poleConfigErrors?.lowestHeight && (
+                        <p className="text-[11px] text-red-500 mt-1">
+                          *{poleConfigForm.poleConfigErrors.lowestHeight}
+                        </p>
+                      )}
                   </div>
 
-                  {!isOnGL && poleConfigForm.poleConfigErrors?.lowestHeight && (
-                    <p className="text-[11px] text-red-500 mt-1">
-                      *{poleConfigForm.poleConfigErrors.lowestHeight}
-                    </p>
-                  )}
-                </div>
-
-                {/* Reference Diagram Image */}
-                <div className="w-full border border-gray-200 rounded-lg bg-slate-50/60 p-3 sm:p-4 flex flex-col overflow-hidden">
-                  <div className="w-full mb-2 flex items-center gap-2">
-                    <span className="text-xs md:text-sm font-reguler text-gray-700">
-                      Reference Diagram (Lowest Position)
-                    </span>
-                  </div>
-                  <div className="w-full bg-white border border-gray-200 rounded-md p-2 sm:p-3 flex items-center justify-center">
-                    <img
-                      src="/images/reference_diagram_lowest_height.png"
-                      alt="Reference Diagram (Lowest Position)"
-                      className="w-full max-w-[950px] h-auto object-contain select-none pointer-events-none"
-                    />
+                  {/* Reference Diagram Image */}
+                  <div className="w-full border border-gray-200 rounded-lg bg-slate-50/60 p-3 sm:p-4 flex flex-col overflow-hidden">
+                    <div className="w-full mb-2 flex items-center gap-2">
+                      <span className="text-xs md:text-sm font-reguler text-gray-700">
+                        Reference Diagram (Lowest Position)
+                      </span>
+                    </div>
+                    <div className="w-full bg-white border border-gray-200 rounded-md p-2 sm:p-3 flex items-center justify-center">
+                      <img
+                        src="/images/reference_diagram_lowest_height.png"
+                        alt="Reference Diagram (Lowest Position)"
+                        className="w-full max-w-[950px] h-auto object-contain select-none pointer-events-none"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2485,7 +2491,7 @@ export default function StructuralPage() {
                     <div className="flex items-center gap-3">
                       <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                         <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        {isStandard ? "Pole Details" : "Pole"}
+                        {isStandard ? "Pole Details" : "Pole Details"}
                       </h3>
                     </div>
                     {!isStandard && (
@@ -3060,25 +3066,15 @@ export default function StructuralPage() {
               locked={isSavedToDb}
             >
               <div className="p-5 space-y-4">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        {isStandard
-                          ? "Direct Object Details"
-                          : "Direct Objects"}
-                      </h3>
-                    </div>
-                    {!isStandard && (
-                      <p className="text-xs md:text-sm text-gray-500 mt-0.5">
+                {!isStandard && (
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+                    <div>
+                      <p className="text-xs md:text-sm text-gray-500">
                         Configure up to 10 Direct Objects with their respective
                         specifications.
                       </p>
-                    )}
-                  </div>
+                    </div>
 
-                  {!isStandard && (
                     <QuickCountControl
                       count={doForm.directObjects.length}
                       min={0}
@@ -3088,8 +3084,8 @@ export default function StructuralPage() {
                       placeholder="Enter object count (0–10)"
                       inputWidthClass="w-56"
                     />
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {doForm.directObjects.length === 0 ? (
                   <div className="py-8 text-center text-xs md:text-sm text-gray-400 border border-gray-200 rounded bg-gray-50/50 select-none">
@@ -3588,15 +3584,9 @@ export default function StructuralPage() {
               <div className="p-5 space-y-4">
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
                   <div>
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                        <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        Overhead Wires
-                      </h3>
-                    </div>
-                    <p className="text-xs md:text-sm text-gray-500 mt-0.5">
+                    <p className="text-xs md:text-sm text-gray-500">
                       {isStandard
-                        ? "Optional: fill in up to 4 Overhead Wires (leave blank if unused)."
+                        ? "Optional: Enter specifications for each overhead wire as needed. Leave unused sections blank."
                         : "Configure up to 4 Overhead Wires with their respective specifications."}
                     </p>
                   </div>
@@ -3626,7 +3616,8 @@ export default function StructuralPage() {
                         ohwForm.ohwErrors?.[wire.id] ||
                         ohwForm.ohwErrors?.[String(idx + 1)] ||
                         {};
-                      const showOhwRequired = !isStandard || isOhwPopulated(wire);
+                      const showOhwRequired =
+                        !isStandard || isOhwPopulated(wire);
 
                       return (
                         <div
@@ -4157,7 +4148,7 @@ export default function StructuralPage() {
                     <div className="flex items-center gap-3">
                       <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                         <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                        {isStandard ? "Arm Details" : "Arms"}
+                        {isStandard ? "Arm Details" : "Arm Details"}
                       </h3>
                     </div>
                     {!isStandard && (
@@ -4696,7 +4687,7 @@ export default function StructuralPage() {
                                   <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                                   {isStandard
                                     ? "Arm Object Details"
-                                    : "Arm Objects"}
+                                    : "Arm Object Details"}
                                 </h4>
                                 {!isStandard && (
                                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">

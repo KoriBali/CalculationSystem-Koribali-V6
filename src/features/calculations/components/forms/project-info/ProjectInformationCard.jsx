@@ -2,34 +2,15 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Search,
   Database,
-  CheckCircle,
-  Circle,
   CheckCircle2,
   AlertCircle,
   Loader2,
   RotateCcw,
   Pencil,
-  Copy,
-  Check,
   X,
 } from "lucide-react";
 import { DEFAULT_MANAGEMENT_FIELDS } from "../../../services/salesforceProjectService";
 import { DateInput } from "../../../../../shared/components/DateInput";
-
-const BRAND_OPTIONS = [
-  {
-    id: "ys",
-    label: "YS",
-    logoSrc: "/images/ys-logo.png",
-    logoAlt: "YS Logo",
-  },
-  {
-    id: "yp",
-    label: "YP",
-    logoSrc: "/images/yp-logo.jpg",
-    logoAlt: "YP Logo",
-  },
-];
 
 const INPUT_CLASS =
   "w-full h-10 px-3 md:px-4 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc] disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-200 disabled:cursor-not-allowed";
@@ -37,23 +18,21 @@ const INPUT_CLASS =
 const READONLY_INPUT_CLASS =
   "w-full h-10 px-3 md:px-4 rounded border border-gray-200 bg-gray-100 text-gray-600 placeholder:text-gray-400 text-xs md:text-sm outline-none cursor-not-allowed";
 
-const RESULT_READONLY_CLASS =
-  "w-full h-10 px-3 md:px-4 rounded border border-[#bed9ee] bg-[#e3eff8] text-slate-600 placeholder:text-gray-400 text-xs md:text-sm outline-none cursor-not-allowed";
+const DEFAULT_PROJECT_NO = "C260217";
+const DEFAULT_HISTORY_NO = "000";
 
 const LABEL_CLASS = "block text-xs md:text-sm text-gray-700 mb-1.5";
 
 /**
  * ProjectInformationCard
  * Section Salesforce Data di bawah Calculation Results.
- * - Mode Awal (Input): hanya tampil input Project No. (PJNO), History No., dan tombol Get Salesforce Data.
- * - Mode Result (setelah Get Salesforce Data berhasil):
+ * - Mode Awal (Input): hanya tampil input Project No. (PJNO), History No., dan tombol Connect.
+ * - Mode Result (setelah Connect berhasil):
  *   1. Section Input (netral): Project No. & History No. menjadi read-only + tombol Edit.
- *   2. Section Result (biru muda): tampil Request Subject (read-only) + tombol Copy.
- *   3. Section Report Cover Information (putih): auto-fill Report Number, Report Date (hari ini),
- *      dan Title Line 2 (OK/NG); Title Line 1 tetap blank agar user dapat copy/ketik manual.
- * - Mode Edit: menyembunyikan sementara Result & Report Cover kembali ke tampilan awal input
- *   PJNO & History No. dengan tombol Get Salesforce Data & Cancel (Cancel mengembalikan data sebelumnya utuh).
- * - Tombol Reset: menghapus data dan kembali ke tampilan awal (PJNO & History No. kosong).
+ *   2. Section Report Cover Information (putih): Recipient (殿), Title Line 1-3, dan Report Date.
+ * - Mode Edit: menyembunyikan sementara Report Cover kembali ke tampilan awal input
+ *   PJNO & History No. dengan tombol Connect & Cancel (Cancel mengembalikan data sebelumnya utuh).
+ * - Tombol Reset: menghapus data dan kembali ke tampilan awal.
  */
 export function ProjectInformationCard({
   sectionRef = null,
@@ -64,23 +43,20 @@ export function ProjectInformationCard({
   isSavedToDb = false,
   highlight = false,
   onFetchProject,
-  onChangeField,
   onChangeCoverField,
   onClearProject,
   onClearFetchError,
 }) {
   const resultSectionRef = useRef(null);
-  const copyTimerRef = useRef(null);
 
   const isSalesforceLoaded = Boolean(projectInfo?.requestId);
   const [isEditingSearch, setIsEditingSearch] = useState(false);
-  const [copiedSubject, setCopiedSubject] = useState(false);
 
   const [searchProjectNo, setSearchProjectNo] = useState(
-    projectInfo?.projectNo || "",
+    projectInfo?.projectNo || DEFAULT_PROJECT_NO,
   );
   const [searchHistoryNo, setSearchHistoryNo] = useState(
-    projectInfo?.historyNo || "",
+    projectInfo?.historyNo || DEFAULT_HISTORY_NO,
   );
   const [searchValidationError, setSearchValidationError] = useState({
     projectNo: false,
@@ -91,15 +67,9 @@ export function ProjectInformationCard({
   // Sinkronkan input pencarian saat projectInfo berubah (hanya di luar mode edit)
   useEffect(() => {
     if (isEditingSearch) return;
-    setSearchProjectNo(projectInfo?.projectNo || "");
-    setSearchHistoryNo(projectInfo?.historyNo || "");
+    setSearchProjectNo(projectInfo?.projectNo || DEFAULT_PROJECT_NO);
+    setSearchHistoryNo(projectInfo?.historyNo || DEFAULT_HISTORY_NO);
   }, [projectInfo?.projectNo, projectInfo?.historyNo, isEditingSearch]);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
 
   const showResultView = isSalesforceLoaded && !isEditingSearch;
 
@@ -177,42 +147,14 @@ export function ProjectInformationCard({
   const handleReset = () => {
     if (isSavedToDb || isFetching) return;
     setIsEditingSearch(false);
-    setCopiedSubject(false);
-    setSearchProjectNo("");
-    setSearchHistoryNo("");
+    setSearchProjectNo(DEFAULT_PROJECT_NO);
+    setSearchHistoryNo(DEFAULT_HISTORY_NO);
     setSearchValidationError({
       projectNo: false,
       historyNo: false,
       message: "",
     });
     onClearProject?.();
-  };
-
-  const handleCopySubject = async () => {
-    const text = String(projectInfo?.projectName || "").trim();
-    if (!text) return;
-
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
-      setCopiedSubject(true);
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => {
-        setCopiedSubject(false);
-      }, 1800);
-    } catch {
-      // ignore clipboard errors
-    }
   };
 
   const savedProjectLabel = projectInfo
@@ -237,11 +179,8 @@ export function ProjectInformationCard({
           </div>
           <div>
             <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
-              Salesforce Data
+              Get Data from Salesforce
             </h2>
-            <p className="text-gray-500 text-sm hp:text-xs font-normal hp:hidden">
-              Enter Project No. and History No. to get data from Salesforce.
-            </p>
           </div>
         </div>
 
@@ -300,7 +239,7 @@ export function ProjectInformationCard({
         {!showResultView ? (
           <form
             onSubmit={handleSubmitSearch}
-            className="p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4"
+            className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -311,7 +250,7 @@ export function ProjectInformationCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] gap-3 sm:gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
               {/* Input 1: Project No */}
               <div>
                 <label className={LABEL_CLASS}>
@@ -389,7 +328,7 @@ export function ProjectInformationCard({
                   ) : (
                     <>
                       <Search className="w-4 h-4" />
-                      <span>Get Salesforce Data</span>
+                      <span>Connect</span>
                     </>
                   )}
                 </button>
@@ -436,8 +375,8 @@ export function ProjectInformationCard({
         ) : (
           <>
             {/* ── SECTION 1 (READ-ONLY): SALESFORCE INPUT SUMMARY (Neutral Gray Tone) ── */}
-            <div className="p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4 mb-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                     <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
@@ -457,7 +396,7 @@ export function ProjectInformationCard({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[220px_160px] gap-3 sm:gap-4">
                 <div>
                   <label className={LABEL_CLASS}>Project No. (PJNO)</label>
                   <input
@@ -481,163 +420,11 @@ export function ProjectInformationCard({
               </div>
             </div>
 
-            {/* ── SECTION 2: SALESFORCE RESULT (Distinct Soft Sky-Blue Tone) ── */}
+            {/* ── SECTION 2: REPORT COVER INFORMATION (Crisp White Tone) ── */}
             <div
               ref={resultSectionRef}
-              className="p-4 sm:p-5 rounded border border-[#bae0f5] bg-[#f0f7fc]/85 space-y-3 scroll-mt-20 mb-6"
+              className="w-full max-w-3xl p-4 sm:p-6 rounded border border-gray-200 bg-white space-y-5 scroll-mt-20"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                    <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                    Salesforce Result
-                  </h3>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs md:text-sm text-[#0d3b66]/90 font-medium mb-1.5">
-                  Request Subject
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={projectInfo?.projectName || ""}
-                    className={RESULT_READONLY_CLASS}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCopySubject}
-                    disabled={!String(projectInfo?.projectName || "").trim()}
-                    title="Copy Request Subject"
-                    className={`h-10 px-3.5 rounded text-xs md:text-sm font-medium border transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                      copiedSubject
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-700"
-                        : "bg-white hover:bg-[#e6f3fb] border-[#b7daf0] text-[#0d3b66]"
-                    }`}
-                  >
-                    {copiedSubject ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Received Date & Person in Charge (hidden) */}
-              {false && projectInfo && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className={LABEL_CLASS}>Received Date</label>
-                    <DateInput
-                      disabled={isSavedToDb}
-                      value={
-                        projectInfo.receivedDate ??
-                        projectInfo.requestDate ??
-                        ""
-                      }
-                      onChange={(val) => onChangeField?.("receivedDate", val)}
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <label className={LABEL_CLASS}>Person in Charge</label>
-                    <input
-                      type="text"
-                      disabled={isSavedToDb}
-                      readOnly={isSavedToDb}
-                      value={projectInfo.personInCharge || ""}
-                      onChange={(e) =>
-                        onChangeField?.("personInCharge", e.target.value)
-                      }
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Company (Visual Logo Selector for Report Cover: YS / YP — hidden, auto YS) */}
-              {false && projectInfo && (
-                <div className="pt-4 border-t border-gray-200">
-                  <label className={`${LABEL_CLASS} mb-2.5`}>
-                    Company{" "}
-                    <span className="font-normal text-gray-500">
-                      (Cover Report Logo)
-                    </span>
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {BRAND_OPTIONS.map((brand) => {
-                      const isSelected =
-                        (projectInfo.brandType || "ys") === brand.id;
-                      return (
-                        <button
-                          key={brand.id}
-                          type="button"
-                          disabled={isSavedToDb}
-                          aria-disabled={isSavedToDb}
-                          onClick={() =>
-                            !isSavedToDb &&
-                            onChangeField?.("brandType", brand.id)
-                          }
-                          className={`w-full text-left p-4 rounded border transition-colors flex flex-col gap-3 ${
-                            isSavedToDb
-                              ? isSelected
-                                ? "border-gray-300 bg-gray-100 text-gray-700 cursor-not-allowed select-none"
-                                : "border-gray-200 bg-gray-100/60 text-gray-400 opacity-60 cursor-not-allowed select-none"
-                              : isSelected
-                                ? "border-blue-500 bg-blue-50/60 text-blue-900 cursor-pointer"
-                                : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between w-full">
-                            <span className="text-xs md:text-sm font-medium">
-                              {brand.label}
-                            </span>
-                            {isSelected ? (
-                              <CheckCircle
-                                className={`w-4 h-4 shrink-0 ${
-                                  isSavedToDb
-                                    ? "text-gray-500"
-                                    : "text-blue-500"
-                                }`}
-                              />
-                            ) : (
-                              <Circle className="w-4 h-4 text-gray-300 shrink-0" />
-                            )}
-                          </div>
-                          <div
-                            className={`w-full h-14 px-3 py-2 rounded border border-gray-200 flex items-center justify-center ${
-                              isSavedToDb ? "bg-gray-50" : "bg-white"
-                            }`}
-                          >
-                            <img
-                              src={brand.logoSrc}
-                              alt={brand.logoAlt}
-                              className={`max-h-full max-w-full object-contain ${
-                                isSavedToDb && !isSelected
-                                  ? "grayscale opacity-65"
-                                  : ""
-                              }`}
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* ── SECTION 3: REPORT COVER INFORMATION (Crisp White Tone) ── */}
-            <div className="p-4 sm:p-5 rounded border border-gray-200 bg-white space-y-4">
               <div className="flex items-center gap-2">
                 <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                   <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
@@ -645,25 +432,10 @@ export function ProjectInformationCard({
                 </h3>
               </div>
 
-              {/* Row 1: Report Number & Recipient (殿) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Report Number</label>
-                  <input
-                    type="text"
-                    disabled={isSavedToDb}
-                    readOnly={isSavedToDb}
-                    value={coverInput?.reportNumber || ""}
-                    onChange={(e) =>
-                      onChangeCoverField?.("reportNumber", e.target.value)
-                    }
-                    placeholder="e.g. C260217-000"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div>
-                  <label className={LABEL_CLASS}>Recipient (殿)</label>
+              {/* Recipient (殿) — Top Left, compact width */}
+              <div className="w-full max-w-xs">
+                <label className={LABEL_CLASS}>Recipient</label>
+                <div className="flex items-center gap-2">
                   <input
                     type="text"
                     disabled={isSavedToDb}
@@ -675,11 +447,14 @@ export function ProjectInformationCard({
                     placeholder="e.g. ○○株式会社"
                     className={INPUT_CLASS}
                   />
+                  <span className="text-lg font-medium text-gray-700 shrink-0 select-none">
+                    殿
+                  </span>
                 </div>
               </div>
 
-              {/* Cover Title Line 1, Line 2, Line 3 (Vertical) */}
-              <div className="space-y-3">
+              {/* Cover Title Line 1, Line 2, Line 3 — Centered */}
+              <div className="w-full max-w-md mx-auto space-y-3">
                 <div>
                   <label className={LABEL_CLASS}>Title Line 1</label>
                   <input
@@ -726,18 +501,16 @@ export function ProjectInformationCard({
                 </div>
               </div>
 
-              {/* Report Date (below Title Line 3) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Report Date</label>
-                  <DateInput
-                    disabled={isSavedToDb}
-                    value={coverInput?.date || ""}
-                    onChange={(val) => onChangeCoverField?.("date", val)}
-                    placeholder="yyyy-mm-dd"
-                    className={INPUT_CLASS}
-                  />
-                </div>
+              {/* Report Date — Centered below Title Line 3 */}
+              <div className="w-full max-w-[240px] mx-auto">
+                <label className={LABEL_CLASS}>Report Date</label>
+                <DateInput
+                  disabled={isSavedToDb}
+                  value={coverInput?.date || ""}
+                  onChange={(val) => onChangeCoverField?.("date", val)}
+                  placeholder="yyyy-mm-dd"
+                  className={INPUT_CLASS}
+                />
               </div>
             </div>
           </>

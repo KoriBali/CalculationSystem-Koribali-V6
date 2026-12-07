@@ -191,7 +191,7 @@ export function SchematicReportPage({
                 <p className="text-sm font-semibold text-gray-800 font-sans">
                   Generating schematic drawing...
                 </p>
-                <p className="text-xs text-gray-500 mt-1 font-sans">
+                <p className="text-sm text-gray-500 mt-1 font-sans">
                   Rendering parametric CAD lines and dimensions
                 </p>
               </div>
