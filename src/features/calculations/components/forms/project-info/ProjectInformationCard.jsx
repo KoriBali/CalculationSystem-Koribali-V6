@@ -241,15 +241,6 @@ export function ProjectInformationCard({
             onSubmit={handleSubmitSearch}
             className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                  <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                  Salesforce Input
-                </h3>
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
               {/* Input 1: Project No */}
               <div>
@@ -375,28 +366,8 @@ export function ProjectInformationCard({
         ) : (
           <>
             {/* ── SECTION 1 (READ-ONLY): SALESFORCE INPUT SUMMARY (Neutral Gray Tone) ── */}
-            <div className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4 mb-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
-                    <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                    Salesforce Input
-                  </h3>
-                </div>
-
-                {!isSavedToDb && (
-                  <button
-                    type="button"
-                    onClick={handleStartEdit}
-                    className="px-3.5 py-1.5 rounded text-xs md:text-sm font-medium bg-white hover:bg-[#eef2f6] text-[#0d3b66] border border-[#d0d7e2] hover:border-[#b8c2d1] shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-[220px_160px] gap-3 sm:gap-4">
+            <div className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
                 <div>
                   <label className={LABEL_CLASS}>Project No. (PJNO)</label>
                   <input
@@ -417,6 +388,16 @@ export function ProjectInformationCard({
                     className={READONLY_INPUT_CLASS}
                   />
                 </div>
+                {!isSavedToDb && (
+                  <button
+                    type="button"
+                    onClick={handleStartEdit}
+                    className="h-10 px-4 rounded text-xs md:text-sm font-medium bg-white hover:bg-[#eef2f6] text-[#0d3b66] border border-[#d0d7e2] hover:border-[#b8c2d1] shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
             </div>
 
