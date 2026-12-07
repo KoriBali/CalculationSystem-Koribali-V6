@@ -310,7 +310,7 @@ export async function validatePoleForm({
       : PoleConfigSchema;
   const configToValidate = {
     ...poleConfig,
-    overdesignFactor: poleConfig?.overdesignFactor || poleConfig?.overDesign,
+    overdesignFactor: poleConfig?.overdesignFactor ?? poleConfig?.overDesign,
   };
   const { isValid: isConfigValid, errors: configErrors } = await validateWithYup(
     configSchema,

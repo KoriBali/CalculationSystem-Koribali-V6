@@ -69,6 +69,6 @@ export const PoleConfigSchema = (condition = {}) => {
       .transform(toNumber)
       .typeError("Must be a number")
       .required("Required field")
-      .min(0.001, "Value must be greater than 0"),
+      .min(1, "Must be at least 1"),
   });
 };

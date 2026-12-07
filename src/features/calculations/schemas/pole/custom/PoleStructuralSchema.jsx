@@ -32,13 +32,16 @@ export const PoleStructuralSchema = (poleConfig) => {
           });
         }
 
-        // ERROR 2 — Height order (must decrease per step)
+        // ERROR 2 — Height order (must strictly decrease per step; lower pole must be lower than upper pole)
         if (i > 0) {
           const hPrevious = Number(previous.zHeight);
 
-          if (heightCurrent > hPrevious) {
+          if (heightCurrent >= hPrevious) {
             return this.createError({
-              message: `Pole ${poleNumber}: Height must not be higher than the previous step.`,
+              message:
+                heightCurrent === hPrevious
+                  ? `Pole ${poleNumber}: Height cannot be the same as Pole ${poleNumber - 1} (${hPrevious} mm). Must be lower.`
+                  : `Pole ${poleNumber}: Height must be lower than Pole ${poleNumber - 1} (${hPrevious} mm).`,
               path: `[${i}].zHeight`,
             });
           }

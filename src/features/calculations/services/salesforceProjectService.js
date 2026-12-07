@@ -134,14 +134,19 @@ export function normalizeSalesforceProject(
         raw.project_name ??
         "",
     ).trim(),
-    region:
-      String(raw.region ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.region,
-    author:
-      String(raw.author ?? "").trim() || DEFAULT_MANAGEMENT_FIELDS.author,
-    responsibleDepartment:
-      String(
-        raw.responsibleDepartment ?? raw.responsible_department ?? "",
-      ).trim() || DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment,
+    region: String(raw.region ?? "").trim(),
+    author: String(raw.author ?? "").trim(),
+    responsibleDepartment: String(
+      raw.responsibleDepartment ?? raw.responsible_department ?? "",
+    ).trim(),
+    recipient: String(
+      raw.recipient ??
+        raw.customerName ??
+        raw.customer_name ??
+        raw.companyName ??
+        raw.company_name ??
+        "",
+    ).trim(),
     receivedDate: normalizeDateValue(
       raw.requestDate ??
         raw.request_date ??
@@ -244,8 +249,60 @@ export function getTodayLocalIsoDate() {
 }
 
 /**
+ * Bangun default Report Number dari kombinasi `projectNo-historyNo`
+ * dengan mengambil 2 digit terakhir dari historyNo
+ * (mis. "001" -> "01", "000" -> "00", "1" -> "01").
+ */
+export function buildDefaultReportNumber(projectNo, historyNo) {
+  let cleanPj = String(projectNo ?? "").trim();
+  let cleanHist = String(historyNo ?? "").trim();
+  if (!cleanPj) return "";
+  if (!cleanHist && cleanPj.includes("-")) {
+    const split = splitCombinedRequestNo(cleanPj);
+    if (split.projectNo && split.historyNo) {
+      cleanPj = split.projectNo;
+      cleanHist = split.historyNo;
+    }
+  }
+  if (!cleanHist) return cleanPj;
+  const paddedHist = /^\d+$/.test(cleanHist)
+    ? cleanHist.padStart(2, "0")
+    : cleanHist;
+  const shortHist = paddedHist.length > 2 ? paddedHist.slice(-2) : paddedHist;
+  return `${cleanPj}-${shortHist}`;
+}
+
+/**
+ * Format input Management Code secara otomatis:
+ * - Hanya huruf (otomatis uppercase)
+ * - Maksimal 3 kombinasi huruf
+ * - Otomatis dipisahkan " ― " mulai huruf kedua (mis. "as" -> "A ― S", "asg" -> "A ― S ― G")
+ */
+export function formatManagementCodeInput(value) {
+  const letters = String(value ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3);
+  return letters.split("").join(" ― ");
+}
+
+/**
+ * Bangun default Management Code dari data Salesforce (`region ― author ― responsibleDepartment`).
+ * Jika tidak ada data dari Salesforce, kembalikan "" (blank -> tampil placeholder "No data").
+ */
+export function buildDefaultManagementCode(projectInfo = null) {
+  const parts = [
+    String(projectInfo?.region || "").trim(),
+    String(projectInfo?.author || "").trim(),
+    String(projectInfo?.responsibleDepartment || "").trim(),
+  ].filter(Boolean);
+  if (parts.length === 0) return "";
+  return formatManagementCodeInput(parts.join(""));
+}
+
+/**
  * Bangun object Cover Report dari Project Information (Salesforce) + input Cover manual + status OK/NG.
- * - No. Report  : `${projectNo}-${historyNo}` (contoh: EPJ100001-01)
+ * - No. Report  : `${projectNo}-${last2Digits(historyNo)}` (contoh: C260217-01)
  * - Mgmt Code   : `${region} - ${author} - ${responsibleDepartment}` (saat linked Salesforce; default A - S - G)
  * - Recipient   : input "To / Recipient" untuk baris `殿` di cover
  * - Title 1     : input Line 1 (otomatis terisi Request Subject saat Get Salesforce Data)
@@ -272,28 +329,33 @@ export function buildReportCoverFromProjectInfo(
     projectInfo?.historyNo ?? coverInput?.historyNo ?? "",
   ).trim();
   const fallbackReportNumber =
-    projectNo && historyNo
-      ? `${projectNo}-${historyNo}`
-      : String(projectInfo?.requestNo || projectNo || historyNo || "").trim();
+    buildDefaultReportNumber(projectNo, historyNo) ||
+    String(projectInfo?.requestNo || projectNo || historyNo || "").trim();
   const combinedReportNumber =
     coverInput?.reportNumber !== undefined
       ? String(coverInput.reportNumber).trim()
       : fallbackReportNumber;
 
-  const region = hasSalesforce
-    ? String(projectInfo?.region || "").trim() || DEFAULT_MANAGEMENT_FIELDS.region
+  const hasExplicitMgmtCode = coverInput?.managementCode !== undefined;
+  let region = hasSalesforce ? String(projectInfo?.region || "").trim() : "";
+  let author = hasSalesforce ? String(projectInfo?.author || "").trim() : "";
+  let responsibleDepartment = hasSalesforce
+    ? String(projectInfo?.responsibleDepartment || "").trim()
     : "";
-  const author = hasSalesforce
-    ? String(projectInfo?.author || "").trim() || DEFAULT_MANAGEMENT_FIELDS.author
-    : "";
-  const responsibleDepartment = hasSalesforce
-    ? String(projectInfo?.responsibleDepartment || "").trim() ||
-      DEFAULT_MANAGEMENT_FIELDS.responsibleDepartment
-    : "";
-  const managementCode =
-    region && author && responsibleDepartment
-      ? `${region} - ${author} - ${responsibleDepartment}`
-      : "";
+  let managementCode = buildDefaultManagementCode(
+    hasSalesforce ? projectInfo : null,
+  );
+
+  if (hasExplicitMgmtCode) {
+    managementCode = String(coverInput.managementCode).trim();
+    const parts = managementCode
+      .split(/\s*[-―–]\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    region = parts[0] || "";
+    author = parts[1] || "";
+    responsibleDepartment = parts[2] || "";
+  }
 
   const title1 =
     coverInput?.title1 !== undefined

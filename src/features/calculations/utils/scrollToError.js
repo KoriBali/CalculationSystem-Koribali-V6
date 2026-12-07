@@ -19,18 +19,21 @@ export function scrollToFirstError(errors, prefix = "") {
 // The DOM id must follow the pattern: `{prefix}{itemId}-{fieldName}`
 // e.g. scrollToFirstNestedError(doErrors, "do-") looks for id "do-1-name"
 export function scrollToFirstNestedError(nestedErrors, prefix = "") {
-  const firstItemId = Object.keys(nestedErrors || {})[0];
-  if (!firstItemId) return;
+  const itemIds = Object.keys(nestedErrors || {});
+  if (itemIds.length === 0) return;
 
-  const innerErrors = nestedErrors[firstItemId];
-  const firstField = Object.keys(innerErrors || {})[0];
-  if (!firstField) return;
-
-  const el = document.getElementById(`${prefix}${firstItemId}-${firstField}`);
-  if (!el) return;
-
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-  el.focus({ preventScroll: true });
+  for (const itemId of itemIds) {
+    const innerErrors = nestedErrors[itemId];
+    const fields = Object.keys(innerErrors || {});
+    for (const field of fields) {
+      const el = document.getElementById(`${prefix}${itemId}-${field}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.focus({ preventScroll: true });
+        return;
+      }
+    }
+  }
 }
 
 // Builds a toast message naming the first invalid field, falling back to a

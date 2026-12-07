@@ -12,6 +12,7 @@ import {
 import {
   DEFAULT_MANAGEMENT_FIELDS,
   formatHistoryNoForApi,
+  formatManagementCodeInput,
 } from "../../../services/salesforceProjectService";
 import { DateInput } from "../../../../../shared/components/DateInput";
 
@@ -422,7 +423,7 @@ export function ProjectInformationCard({
             {/* ── SECTION 2: REPORT COVER INFORMATION (Crisp White Tone) ── */}
             <div
               ref={resultSectionRef}
-              className="w-full max-w-3xl p-4 sm:p-6 rounded border border-gray-200 bg-white space-y-5 scroll-mt-20"
+              className="w-full max-w-2xl p-4 sm:p-6 rounded border border-gray-200 bg-white space-y-5 scroll-mt-20"
             >
               <div className="flex items-center gap-2">
                 <h3 className="text-[#0d3b66] flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
@@ -431,7 +432,45 @@ export function ProjectInformationCard({
                 </h3>
               </div>
 
-              {/* Recipient (殿) — Top Left, compact width */}
+              {/* Row 1: Management Code (Left) & Report Number (Right) */}
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                <div className="w-full sm:w-44">
+                  <label className={LABEL_CLASS}>Management Code</label>
+                  <input
+                    type="text"
+                    disabled={isSavedToDb}
+                    readOnly={isSavedToDb}
+                    value={formatManagementCodeInput(
+                      coverInput?.managementCode ?? "",
+                    )}
+                    onChange={(e) =>
+                      onChangeCoverField?.(
+                        "managementCode",
+                        formatManagementCodeInput(e.target.value),
+                      )
+                    }
+                    placeholder="No data"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="w-full sm:w-52">
+                  <label className={LABEL_CLASS}>Report Number</label>
+                  <input
+                    type="text"
+                    disabled={isSavedToDb}
+                    readOnly={isSavedToDb}
+                    value={coverInput?.reportNumber ?? ""}
+                    onChange={(e) =>
+                      onChangeCoverField?.("reportNumber", e.target.value)
+                    }
+                    placeholder="e.g. C260217-01"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Recipient (殿) — Below Management Code on Left, compact width */}
               <div className="w-full max-w-xs">
                 <label className={LABEL_CLASS}>Recipient</label>
                 <div className="flex items-center gap-2">
@@ -443,7 +482,7 @@ export function ProjectInformationCard({
                     onChange={(e) =>
                       onChangeCoverField?.("recipient", e.target.value)
                     }
-                    placeholder="e.g. ○○株式会社"
+                    placeholder="No data"
                     className={INPUT_CLASS}
                   />
                   <span className="text-lg font-medium text-gray-700 shrink-0 select-none">

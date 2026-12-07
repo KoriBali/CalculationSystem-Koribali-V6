@@ -397,8 +397,8 @@ export function usePoleCalculation({
       // Helper: expand a section then scroll after the DOM has updated
       const expandAndScroll = (expandFn, scrollFn) => {
         if (expandFn) expandFn(true);
-        // Wait a tick so the accordion animation starts before we scroll
-        setTimeout(scrollFn, 50);
+        // Wait for accordion expand animation so scrollIntoView lands accurately
+        setTimeout(scrollFn, 150);
       };
 
       if (

@@ -2430,15 +2430,26 @@ export default function StructuralPage() {
                         type="number"
                         step="any"
                         value={
-                          poleConfigForm.poleConfig?.overdesignFactor ||
-                          poleConfigForm.poleConfig?.overDesign ||
-                          "1"
+                          poleConfigForm.poleConfig?.overdesignFactor ??
+                          poleConfigForm.poleConfig?.overDesign ??
+                          ""
                         }
                         onChange={(e) => {
+                          const val = e.target.value;
                           poleConfigForm.updatePoleConfig({
-                            overdesignFactor: e.target.value,
-                            overDesign: e.target.value,
+                            overdesignFactor: val,
+                            overDesign: val,
                           });
+                          if (val !== "" && val !== "-") {
+                            const num = Number(val);
+                            if (!Number.isNaN(num) && num < 1) {
+                              poleConfigForm.setPoleConfigErrors((prev) => ({
+                                ...prev,
+                                overdesignFactor: "Must be at least 1",
+                              }));
+                              return;
+                            }
+                          }
                           if (
                             poleConfigForm.poleConfigErrors?.overdesignFactor ||
                             poleConfigForm.poleConfigErrors?.overDesign
@@ -2967,7 +2978,7 @@ export default function StructuralPage() {
                                   </span>
                                 </div>
                                 {formatInlineError(poleErr.zHeight) && (
-                                  <p className="text-[10px] text-red-500 mt-1 truncate">
+                                  <p className="text-[10px] text-red-500 mt-1 leading-snug">
                                     *{formatInlineError(poleErr.zHeight)}
                                   </p>
                                 )}

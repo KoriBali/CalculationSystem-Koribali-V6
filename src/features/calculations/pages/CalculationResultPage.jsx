@@ -41,6 +41,8 @@ import {
   fetchSalesforceProject,
   isStructuralCalculationNG,
   buildReportCoverFromProjectInfo,
+  buildDefaultReportNumber,
+  buildDefaultManagementCode,
   getTodayLocalIsoDate,
 } from "../services/salesforceProjectService";
 import {
@@ -141,6 +143,7 @@ export default function CalculationResultPage() {
       projectNo: "",
       historyNo: "",
       requestSubject: "",
+      managementCode: "",
       reportNumber: "",
       recipient: "",
       title1: "",
@@ -158,25 +161,55 @@ export default function CalculationResultPage() {
   const [coverInput, setCoverInput] = useState(() => {
     try {
       const savedCover = sessionStorage.getItem(`${projectType}_coverInput`);
-      if (savedCover) {
-        return { ...EMPTY_COVER_INPUT, ...JSON.parse(savedCover) };
-      }
       const savedSf = sessionStorage.getItem(
         `${projectType}_salesforceProjectInfo`,
       );
-      if (savedSf) {
-        const sf = JSON.parse(savedSf);
-        const sfReportNumber =
-          sf?.requestNo ||
-          (sf?.projectNo && sf?.historyNo
+      const sf = savedSf ? JSON.parse(savedSf) : null;
+
+      if (savedCover) {
+        const parsed = JSON.parse(savedCover);
+        const defaultMgmt = sf ? buildDefaultManagementCode(sf) : "";
+        const legacyFullReqNo =
+          sf?.projectNo && sf?.historyNo
             ? `${sf.projectNo}-${sf.historyNo}`
-            : sf?.projectNo || "");
+            : sf?.requestNo || "";
+        const shortDefaultReportNo = sf
+          ? buildDefaultReportNumber(
+              sf.projectNo || sf.requestNo,
+              sf.historyNo,
+            )
+          : "";
+        const nextReportNumber =
+          shortDefaultReportNo &&
+          (!parsed.reportNumber ||
+            parsed.reportNumber === legacyFullReqNo ||
+            parsed.reportNumber === sf?.requestNo)
+            ? shortDefaultReportNo
+            : parsed.reportNumber;
+
+        return {
+          ...EMPTY_COVER_INPUT,
+          ...parsed,
+          managementCode:
+            parsed.managementCode !== undefined
+              ? parsed.managementCode
+              : defaultMgmt,
+          reportNumber: nextReportNumber,
+        };
+      }
+      if (sf) {
+        const sfReportNumber = buildDefaultReportNumber(
+          sf?.projectNo || sf?.requestNo,
+          sf?.historyNo,
+        );
         return {
           ...EMPTY_COVER_INPUT,
           projectNo: sf?.projectNo || "",
           historyNo: sf?.historyNo || "",
           requestSubject: sf?.projectName || "",
+          managementCode: buildDefaultManagementCode(sf),
           reportNumber: sfReportNumber,
+          recipient: sf?.recipient || "",
           title1: sf?.projectName || "",
           date: getTodayLocalIsoDate(),
         };
@@ -293,18 +326,18 @@ export default function CalculationResultPage() {
       setProjectInfo(res.data);
       const fetchedProjectNo = res.data.projectNo || projectNo;
       const fetchedHistoryNo = res.data.historyNo || historyNo;
-      const fetchedReportNumber =
-        res.data.requestNo ||
-        (fetchedProjectNo && fetchedHistoryNo
-          ? `${fetchedProjectNo}-${fetchedHistoryNo}`
-          : fetchedProjectNo || "");
+      const fetchedReportNumber = buildDefaultReportNumber(
+        fetchedProjectNo || res.data.requestNo,
+        fetchedHistoryNo,
+      );
       setCoverInput({
         ...EMPTY_COVER_INPUT,
         projectNo: fetchedProjectNo,
         historyNo: fetchedHistoryNo,
         requestSubject: res.data.projectName || "",
+        managementCode: buildDefaultManagementCode(res.data),
         reportNumber: fetchedReportNumber,
-        recipient: "",
+        recipient: res.data.recipient || "",
         title1: res.data.projectName || "",
         title2: isCalculationNG ? "【強度 N.G】" : "強度検討",
         title3: "",

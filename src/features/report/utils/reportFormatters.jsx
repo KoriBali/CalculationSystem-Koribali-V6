@@ -106,10 +106,12 @@ export const normalizeCover = (rawCover) => {
     rawCover.responsibleDepartment,
   ].filter(Boolean);
   const computedMgmtCode =
-    mgmtParts.length > 0
-      ? mgmtParts.join(" ― ")
-      : rawCover.managementCode
-        ? String(rawCover.managementCode).replace(/\s*-\s*/g, " ― ")
+    rawCover.managementCode !== undefined
+      ? String(rawCover.managementCode || "")
+          .trim()
+          .replace(/\s*[-–]\s*/g, " ― ")
+      : mgmtParts.length > 0
+        ? mgmtParts.join(" ― ")
         : "";
 
   return {

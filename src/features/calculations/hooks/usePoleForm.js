@@ -172,6 +172,16 @@ export function usePoleForm(projectType) {
           }
         });
       }
+      if ("zHeight" in updates) {
+        Object.keys(next).forEach((k) => {
+          if (next[k]?.zHeight) {
+            const copy = { ...next[k] };
+            delete copy.zHeight;
+            next[k] = copy;
+            changed = true;
+          }
+        });
+      }
       return changed ? next : prev;
     });
   };
