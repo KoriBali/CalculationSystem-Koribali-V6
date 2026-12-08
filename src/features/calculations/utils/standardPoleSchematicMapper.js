@@ -450,19 +450,28 @@ export function mapInputToSchematicParameters({
   // 6. Petakan Overhead Wires (Maksimal 4 untuk drawing engine)
   const mappedOHWs = mapSchematicOverheadWires(overheadWires);
 
-  // Buat signature standarId unik untuk identifikasi & perbandingan cache
+  // Buat signature standarId unik untuk identifikasi & perbandingan cache (mencakup seluruh field visual)
   const installSig = `${installation.type}_${installation.depth}`;
   const poleSig = mappedPoles
-    .map((p) => `${p.type}_${p.Lower_D}_${p.Upper_D}_${p.height}`)
+    .map(
+      (p) =>
+        `${p.name}_${p.material}_${p.type}_${p.Lower_D}_${p.Upper_D}_${p.thickness}_${p.upperThickness}_${p.height}_${p.quantity}`,
+    )
     .join("-");
   const armSig = mappedArms
-    .map((a) => `${a.height}_${a.length}_${a.fixAngle}`)
+    .map(
+      (a) =>
+        `${a.name}_${a.material}_${a.diameter}_${a.thickness}_${a.height}_${a.length}_${a.fixAngle}_${a.verticalAngle}`,
+    )
     .join("-");
   const doSig = mappedDOs
-    .map((d) => `${d.height}_${d.areaFront}_${d.quantity}`)
+    .map((d) => `${d.name}_${d.height}_${d.areaFront}_${d.areaSide}_${d.quantity}`)
     .join("-");
   const ohwSig = mappedOHWs
-    .map((o) => `${o.height}_${o.span}_${o.fixAngle}`)
+    .map(
+      (o) =>
+        `${o.name}_${o.weight}_${o.diameter}_${o.height}_${o.span}_${o.fixAngle}`,
+    )
     .join("-");
 
   const standardId = `SCH-${installSig}-${poleSig}${armSig ? `_a${armSig}` : ""}${doSig ? `_d${doSig}` : ""}${ohwSig ? `_o${ohwSig}` : ""}`;

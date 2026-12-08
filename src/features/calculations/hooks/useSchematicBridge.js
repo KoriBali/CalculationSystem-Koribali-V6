@@ -47,6 +47,7 @@ export function useSchematicBridge({
   });
 
   const lastRequestIdRef = useRef("");
+  const pendingStandardIdRef = useRef(null);
   const preserveManualEditRef = useRef(false);
   const generatingTimeoutRef = useRef(null);
   const onAppliedRef = useRef(onApplied);
@@ -122,6 +123,7 @@ export function useSchematicBridge({
           ? crypto.randomUUID()
           : `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       lastRequestIdRef.current = reqId;
+      pendingStandardIdRef.current = standardId;
       preserveManualEditRef.current = Boolean(preserveManualEdit);
       if (!silent) {
         setIsGenerating(true);
@@ -148,15 +150,23 @@ export function useSchematicBridge({
         },
       });
 
-      updateData((prev) => ({
-        ...prev,
-        ...(standardId ? { standardId } : {}),
-        isBlocked: false,
-        blockedMessage: null,
-        ...(replaceManualEdit || (standardId && prev.standardId && prev.standardId !== standardId)
-          ? { editedSvg: null }
-          : {}),
-      }));
+      if (!silent) {
+        updateData((prev) => {
+          const isDifferentSpec = Boolean(
+            standardId && prev.standardId && prev.standardId !== standardId,
+          );
+          return {
+            ...prev,
+            isBlocked: false,
+            blockedMessage: null,
+            // Clear stale SVG on new calculation / changed spec so an old schematic
+            // can never masquerade as the new result if generation fails or times out.
+            ...(replaceManualEdit || isDifferentSpec
+              ? { generatedSvg: "", editedSvg: null }
+              : {}),
+          };
+        });
+      }
       return reqId;
     },
     [postToSchematic, updateData]
@@ -290,6 +300,9 @@ export function useSchematicBridge({
 
             updateData((prev) => ({
               ...prev,
+              ...(pendingStandardIdRef.current && cleanSvg
+                ? { standardId: pendingStandardIdRef.current }
+                : {}),
               generatedSvg: cleanSvg || prev.generatedSvg,
               isStale,
               isBlocked,
