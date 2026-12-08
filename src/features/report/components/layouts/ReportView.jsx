@@ -1551,6 +1551,15 @@ export function ReportView() {
   }, [reportData, projectType]);
 
   const livePoles = useMemo(() => {
+    if (isProjectTools) {
+      try {
+        const saved = sessionStorage.getItem(`${projectType}_poles`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+    }
     if (
       Array.isArray(reportData?.calculatedPoles?.poles) &&
       reportData.calculatedPoles.poles.length > 0
@@ -1565,9 +1574,18 @@ export function ReportView() {
       if (saved) return JSON.parse(saved);
     } catch {}
     return [];
-  }, [reportData, projectType]);
+  }, [isProjectTools, reportData, projectType]);
 
   const liveArms = useMemo(() => {
+    if (isProjectTools) {
+      try {
+        const saved = sessionStorage.getItem(`${projectType}_arms`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
     if (
       Array.isArray(reportData?.calculatedPoles?.arms) &&
       reportData.calculatedPoles.arms.length > 0
@@ -1582,9 +1600,18 @@ export function ReportView() {
       if (saved) return JSON.parse(saved);
     } catch {}
     return [];
-  }, [reportData, projectType]);
+  }, [isProjectTools, reportData, projectType]);
 
   const liveDirectObjects = useMemo(() => {
+    if (isProjectTools) {
+      try {
+        const saved = sessionStorage.getItem(`${projectType}_directObjects`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
     if (
       Array.isArray(reportData?.calculatedPoles?.directObjects) &&
       reportData.calculatedPoles.directObjects.length > 0
@@ -1602,9 +1629,18 @@ export function ReportView() {
       if (saved) return JSON.parse(saved);
     } catch {}
     return [];
-  }, [reportData, projectType]);
+  }, [isProjectTools, reportData, projectType]);
 
   const liveOverheadWires = useMemo(() => {
+    if (isProjectTools) {
+      try {
+        const saved = sessionStorage.getItem(`${projectType}_overheadWires`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
     if (
       Array.isArray(reportData?.calculatedPoles?.overheadWires) &&
       reportData.calculatedPoles.overheadWires.length > 0
@@ -1622,16 +1658,22 @@ export function ReportView() {
       if (saved) return JSON.parse(saved);
     } catch {}
     return [];
-  }, [reportData, projectType]);
+  }, [isProjectTools, reportData, projectType]);
 
   const livePoleConfig = useMemo(() => {
+    if (isProjectTools) {
+      try {
+        const saved = sessionStorage.getItem(`${projectType}_poleConfig`);
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
     if (reportData?.poleConfig) return reportData.poleConfig;
     try {
       const saved = sessionStorage.getItem(`${projectType}_poleConfig`);
       if (saved) return JSON.parse(saved);
     } catch {}
     return {};
-  }, [reportData, projectType]);
+  }, [isProjectTools, reportData, projectType]);
 
   // Skematik murni dipetakan dari data inputan aktif pengguna (Custom & Standard)
   const schematicParams = useMemo(() => {
@@ -1670,6 +1712,7 @@ export function ReportView() {
   const {
     isReady,
     isGenerating,
+    error: schematicError,
     schematicData,
     finalSvg,
     sendParameters,
@@ -1701,6 +1744,11 @@ export function ReportView() {
       schematicData?.standardId &&
       schematicData.standardId !== schematicParams.standardId,
     );
+    const hasMatchingCachedSvg = Boolean(
+      !isStandardChanged &&
+      schematicData?.standardId === schematicParams.standardId &&
+      (schematicData?.editedSvg || schematicData?.generatedSvg),
+    );
     const shouldPreserveManualEdit =
       !isStandardChanged && Boolean(schematicData?.editedSvg);
 
@@ -1708,6 +1756,9 @@ export function ReportView() {
       standardId: schematicParams.standardId,
       replaceManualEdit: isStandardChanged,
       preserveManualEdit: shouldPreserveManualEdit,
+      // Bila SVG yang cocok sudah ada di cache (hasil dari halaman Result),
+      // hydrate iframe editor secara diam-diam di background tanpa memunculkan overlay loading.
+      silent: hasMatchingCachedSvg,
     });
   }, [isReady, schematicParams, schematicData, sendParameters]);
 
@@ -1759,16 +1810,20 @@ export function ReportView() {
     !isMatchingSchematic,
   );
 
-  const isReportSchematicLoading = Boolean(
-    schematicParams?.isSupported && (isGenerating || isSchematicStale),
-  );
-
   // Skematik murni diambil dari sistem Pak Amir (tanpa fallback grafis lokal)
   const reportSchematicSvg =
     (isMatchingSchematic ? finalSvg : null) ||
     finalSvg ||
     reportData?.schematicSvg ||
     null;
+
+  // Tampilkan loading hanya saat benar-benar sedang generate (non-silent) atau belum ada SVG sama sekali
+  // dan belum terjadi error/timeout.
+  const isReportSchematicLoading = Boolean(
+    schematicParams?.isSupported &&
+      !schematicError &&
+      (isGenerating || (isSchematicStale && !reportSchematicSvg)),
+  );
 
   // ── Render report by project type ──
   // Each template receives only the props it needs.

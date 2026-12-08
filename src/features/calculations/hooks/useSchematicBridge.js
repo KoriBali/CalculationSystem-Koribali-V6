@@ -96,6 +96,7 @@ export function useSchematicBridge({
         standardId = null,
         replaceManualEdit = false,
         preserveManualEdit = false,
+        silent = false,
       } = {},
     ) => {
       const reqId =
@@ -104,15 +105,19 @@ export function useSchematicBridge({
           : `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       lastRequestIdRef.current = reqId;
       preserveManualEditRef.current = Boolean(preserveManualEdit);
-      setIsGenerating(true);
+      if (!silent) {
+        setIsGenerating(true);
+      }
       setError(null);
 
       if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
       generatingTimeoutRef.current = setTimeout(() => {
         setIsGenerating(false);
-        setError(
-          "Schematic engine did not respond in time. Please check your connection or browser settings (e.g. Mixed Content / Enhanced Tracking Protection in Firefox).",
-        );
+        if (!silent) {
+          setError(
+            "Schematic engine did not respond in time. Please check your connection or browser settings (e.g. Mixed Content / Enhanced Tracking Protection in Firefox).",
+          );
+        }
       }, 15000);
 
       postToSchematic({
