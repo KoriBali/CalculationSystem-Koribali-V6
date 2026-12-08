@@ -1995,7 +1995,7 @@ export const createBlocks = (
     });
 
     // Dedicated standalone page: ■BOX開口部断面性能の算定 (hanya tampil bila data opening tersedia dari BE)
-    if (!officialReport?.opening) {
+    if (officialReport?.opening) {
       blocks.push(createOpeningBoxDedicatedBlock(officialReport));
     }
 

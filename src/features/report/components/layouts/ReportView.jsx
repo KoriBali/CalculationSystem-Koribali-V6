@@ -457,27 +457,26 @@ export function ReportView() {
               }
             }
           } catch (ptErr) {
-            console.warn("fetchOfficialReport project tools error:", ptErr);
-            if (
-              !storedSnapshot?.results?.length &&
-              !storedSnapshot?.calculatedPole
-            ) {
-              const status =
-                ptErr?.response?.status ||
-                (ptErr?.response ? "HTTP Error" : "Network Error");
-              setReportError({
-                title:
-                  status === 422
-                    ? "Report Validation Failed (HTTP 422)"
-                    : "Unable to Load Report",
-                message:
-                  ptErr?.response?.data?.message ||
+            console.error("fetchOfficialReport project tools error:", ptErr);
+            const status =
+              ptErr?.response?.status ||
+              (ptErr?.response ? "HTTP Error" : "Network Error");
+            const respData = ptErr?.response?.data;
+            const detailMessage =
+              typeof respData?.detail === "string"
+                ? respData.detail
+                : respData?.message ||
                   ptErr?.message ||
-                  "Failed to load report from server.",
-                details: ptErr?.response?.data || ptErr?.message,
-                status,
-              });
-            }
+                  "Failed to load calculation report data from server.";
+            setReportError({
+              title:
+                status === 422
+                  ? "Report Validation Failed (HTTP 422)"
+                  : "Unable to Load Report Data",
+              message: detailMessage,
+              details: respData || ptErr?.message,
+              status,
+            });
           } finally {
             setIsLoadingReport(false);
           }

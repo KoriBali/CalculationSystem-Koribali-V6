@@ -620,35 +620,48 @@ export function useReport(paramProjectType) {
           }
 
           if (designStandardId) {
+            const sessionPoles = read("poles", []);
+            const sessionDo = read("directObjects", []);
+            const sessionArms = read("arms", []);
+            const sessionOhw = read("overheadWires", []);
+
             const rawDoList =
-              Array.isArray(resultsDo) && resultsDo.length > 0
-                ? resultsDo
-                : Array.isArray(poleConfig?.directObjects) && poleConfig.directObjects.length > 0
-                  ? poleConfig.directObjects
-                  : [];
+              Array.isArray(sessionDo) && sessionDo.length > 0
+                ? sessionDo
+                : Array.isArray(resultsDo) && resultsDo.length > 0
+                  ? resultsDo
+                  : Array.isArray(poleConfig?.directObjects) && poleConfig.directObjects.length > 0
+                    ? poleConfig.directObjects
+                    : [];
 
             const calcDirectObjects = mapCalculationDirectObjects(rawDoList, isOldJil);
 
             const rawOhwList =
-              Array.isArray(resultsOhw) && resultsOhw.length > 0
-                ? resultsOhw
-                : Array.isArray(poleConfig?.overheadWires) && poleConfig.overheadWires.length > 0
-                  ? poleConfig.overheadWires
-                  : JSON.parse(sessionStorage.getItem(`${projectType}_overheadWires`) || "[]");
+              Array.isArray(sessionOhw) && sessionOhw.length > 0
+                ? sessionOhw
+                : Array.isArray(resultsOhw) && resultsOhw.length > 0
+                  ? resultsOhw
+                  : Array.isArray(poleConfig?.overheadWires) && poleConfig.overheadWires.length > 0
+                    ? poleConfig.overheadWires
+                    : [];
 
             const rawArmsList =
-              Array.isArray(resultsArm) && resultsArm.length > 0
-                ? resultsArm
-                : Array.isArray(poleConfig?.arms) && poleConfig.arms.length > 0
-                  ? poleConfig.arms
-                  : JSON.parse(sessionStorage.getItem(`${projectType}_arms`) || "[]");
+              Array.isArray(sessionArms) && sessionArms.length > 0
+                ? sessionArms
+                : Array.isArray(resultsArm) && resultsArm.length > 0
+                  ? resultsArm
+                  : Array.isArray(poleConfig?.arms) && poleConfig.arms.length > 0
+                    ? poleConfig.arms
+                    : [];
 
             const rawPolesList =
-              Array.isArray(results) && results.length > 0
-                ? results
-                : Array.isArray(poleConfig?.poles) && poleConfig.poles.length > 0
-                  ? poleConfig.poles
-                  : JSON.parse(sessionStorage.getItem(`${projectType}_poles`) || "[]");
+              Array.isArray(sessionPoles) && sessionPoles.length > 0
+                ? sessionPoles
+                : Array.isArray(results) && results.length > 0
+                  ? results
+                  : Array.isArray(poleConfig?.poles) && poleConfig.poles.length > 0
+                    ? poleConfig.poles
+                    : [];
 
             const materialsList = await getMasterMaterials();
             const calcStepPoles = mapCalculationStepPoles(rawPolesList, materialsList);
@@ -730,7 +743,18 @@ export function useReport(paramProjectType) {
               },
             };
 
-            const rep = await previewProjectToolsReport(toolPayload);
+            let rep;
+            try {
+              rep = await previewProjectToolsReport(toolPayload);
+            } catch (firstErr) {
+              const firstStatus = firstErr?.response?.status;
+              // Auto-retry once on transient network/5xx errors so report data never opens blank
+              if (!firstStatus || firstStatus >= 500) {
+                rep = await previewProjectToolsReport(toolPayload);
+              } else {
+                throw firstErr;
+              }
+            }
             const resolvedOfficial = rep?.data || rep;
             if (resolvedOfficial && (resolvedOfficial.sections || resolvedOfficial.template || resolvedOfficial.geometry)) {
               officialReport = resolvedOfficial;
@@ -739,8 +763,39 @@ export function useReport(paramProjectType) {
             }
           }
         } catch (ptErr) {
-          console.warn("Project tools preview report API notice (using client calculation snapshot):", ptErr);
-          // Non-blocking fallback to client calculation snapshot
+          console.error("Project tools preview report API error:", ptErr);
+          const status =
+            ptErr?.response?.status ||
+            ptErr?.status ||
+            (ptErr?.response ? "HTTP Error" : "Network Error");
+          const respData = ptErr?.response?.data;
+          let detailMessage =
+            "Failed to generate calculation report from the server. Please try again.";
+          if (typeof respData?.detail === "string") {
+            detailMessage = respData.detail;
+          } else if (Array.isArray(respData?.detail)) {
+            detailMessage = respData.detail
+              .map(
+                (item) =>
+                  `${item?.loc ? item.loc.join(" -> ") : "Parameter"}: ${item?.msg || "invalid"}`,
+              )
+              .join("\n");
+          } else if (respData?.message) {
+            detailMessage = respData.message;
+          } else if (ptErr?.message) {
+            detailMessage = ptErr.message;
+          }
+          setReportError({
+            title:
+              status === 422
+                ? "Report Validation Failed (HTTP 422)"
+                : "Unable to Generate Report",
+            message: detailMessage,
+            details: respData || ptErr?.message || ptErr,
+            status,
+          });
+          setIsGeneratingReport(false);
+          return false;
         }
       }
     }
