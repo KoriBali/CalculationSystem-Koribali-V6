@@ -81,8 +81,11 @@ export function SchematicEditorModal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-6 print:hidden transition-all duration-200 ${
-        isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none -z-50 invisible"
+      aria-hidden={!isOpen}
+      className={`fixed flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-6 print:hidden transition-opacity duration-200 ${
+        isOpen
+          ? "inset-0 z-50 opacity-100 pointer-events-auto"
+          : "-left-[200vw] top-0 w-screen h-screen -z-50 opacity-0 pointer-events-none"
       }`}
     >
       <div className="relative w-full max-w-6xl h-[92vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden border border-slate-200">

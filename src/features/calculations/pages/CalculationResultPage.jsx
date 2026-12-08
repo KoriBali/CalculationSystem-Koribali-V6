@@ -403,6 +403,7 @@ export default function CalculationResultPage() {
   const {
     isReady: isSchematicReady,
     isGenerating: isSchematicGenerating,
+    error: schematicError,
     schematicData,
     isBlocked: isSchematicBlocked,
     sendParameters: sendSchematicParameters,
@@ -672,6 +673,8 @@ export default function CalculationResultPage() {
           isReady={isSchematicReady}
           isSupported={schematicParams?.isSupported ?? true}
           unsupportedMessage={schematicParams?.unsupportedReason}
+          error={schematicError}
+          onRetry={handleRegenerateSchematic}
         />
       </div>
 

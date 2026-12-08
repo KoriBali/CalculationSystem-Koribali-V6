@@ -14,6 +14,8 @@ export function SchematicPreviewCard({
   isReady = true,
   isSupported = true,
   unsupportedMessage = null,
+  error = null,
+  onRetry = null,
   headerActions = null,
 }) {
   // Validate, parse, and auto-crop SVG markup for a tight, high-clarity preview
@@ -69,13 +71,19 @@ export function SchematicPreviewCard({
       );
       if (bgRect) bgRect.remove();
 
-      // Ensure proper scaling and display with pure vector fidelity
+      // Ensure proper scaling and display with pure vector fidelity (Firefox-safe explicit aspect-ratio)
+      const vb = (root.getAttribute("viewBox") || "0 0 210 297")
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number);
+      const vbW = vb.length === 4 && vb[2] > 0 ? vb[2] : 210;
+      const vbH = vb.length === 4 && vb[3] > 0 ? vb[3] : 297;
       root.setAttribute("width", "100%");
       root.removeAttribute("height");
       root.setAttribute("preserveAspectRatio", "xMidYMid meet");
       root.setAttribute(
         "style",
-        "max-height: 245mm; width: 100%; height: auto; max-width: 100%; margin: 0 auto; display: block;",
+        `max-height: 245mm; width: 100%; height: auto; aspect-ratio: ${vbW} / ${vbH}; max-width: 100%; margin: 0 auto; display: block;`,
       );
       return new XMLSerializer().serializeToString(root);
     } catch (err) {
@@ -206,6 +214,25 @@ export function SchematicPreviewCard({
                   </p>
                 </div>
               </div>
+            )}
+          </div>
+        ) : error && !sanitizedSvgContent ? (
+          <div className="flex flex-col items-center justify-center py-12 px-4 max-w-md mx-auto text-center">
+            <div className="w-12 h-12 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mb-3">
+              <AlertCircle className="w-6 h-6 text-red-500" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900 mb-1.5">
+              Failed to Render Schematic
+            </h3>
+            <p className="text-xs text-gray-600 leading-relaxed">{error}</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-4 px-4 py-2 rounded text-xs font-medium bg-[#0d3b66] hover:bg-[#0a2e50] text-white transition-colors cursor-pointer"
+              >
+                Retry Schematic
+              </button>
             )}
           </div>
         ) : (

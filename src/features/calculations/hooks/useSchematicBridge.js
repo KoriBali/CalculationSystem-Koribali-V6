@@ -110,6 +110,9 @@ export function useSchematicBridge({
       if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
       generatingTimeoutRef.current = setTimeout(() => {
         setIsGenerating(false);
+        setError(
+          "Schematic engine did not respond in time. Please check your connection or browser settings (e.g. Mixed Content / Enhanced Tracking Protection in Firefox).",
+        );
       }, 15000);
 
       postToSchematic({
@@ -161,6 +164,9 @@ export function useSchematicBridge({
       if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
       generatingTimeoutRef.current = setTimeout(() => {
         setIsGenerating(false);
+        setError(
+          "Schematic engine did not respond in time. Please check your connection or browser settings (e.g. Mixed Content / Enhanced Tracking Protection in Firefox).",
+        );
       }, 15000);
 
       postToSchematic({
@@ -241,7 +247,8 @@ export function useSchematicBridge({
           if (onCancel) onCancel();
           break;
         }
-        case "SCHEMATIC_READY": {
+        case "SCHEMATIC_READY":
+        case "SCHEMATIC_SNAPSHOT": {
           setIsReady(true);
           break;
         }
@@ -301,6 +308,7 @@ export function useSchematicBridge({
         case "SCHEMATIC_ERROR": {
           setIsGenerating(false);
           const msg = payload?.message || "Terjadi kesalahan pada schematic.";
+          console.error("[SchematicBridge] Engine error:", msg);
           setError(msg);
           if (onError) onError(msg);
           break;
@@ -319,6 +327,31 @@ export function useSchematicBridge({
       }
     };
   }, [iframeRef, targetOrigin, updateData, onApplied, onCancel, onError]);
+
+  // Handshake recovery: if the iframe emitted SCHEMATIC_READY before this listener
+  // attached (common in Firefox), actively probe with GET_SNAPSHOT until ready.
+  useEffect(() => {
+    if (isReady) return;
+    let attempts = 0;
+    const ping = () => {
+      attempts += 1;
+      postToSchematic({
+        version: 1,
+        type: "GET_SNAPSHOT",
+        requestId: `handshake-${Date.now()}`,
+        payload: {},
+      });
+      if (attempts >= 20) {
+        clearInterval(intervalId);
+      }
+    };
+    const initialTimer = setTimeout(ping, 250);
+    const intervalId = setInterval(ping, 600);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalId);
+    };
+  }, [isReady, postToSchematic]);
 
   // Command: REGENERATE / RESET TO ORIGINAL
   const resetToDefault = useCallback(
