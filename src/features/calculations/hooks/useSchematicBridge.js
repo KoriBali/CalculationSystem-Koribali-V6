@@ -49,6 +49,24 @@ export function useSchematicBridge({
   const lastRequestIdRef = useRef("");
   const preserveManualEditRef = useRef(false);
   const generatingTimeoutRef = useRef(null);
+  const onAppliedRef = useRef(onApplied);
+  const onCancelRef = useRef(onCancel);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    onAppliedRef.current = onApplied;
+    onCancelRef.current = onCancel;
+    onErrorRef.current = onError;
+  }, [onApplied, onCancel, onError]);
+
+  useEffect(() => {
+    return () => {
+      if (generatingTimeoutRef.current) {
+        clearTimeout(generatingTimeoutRef.current);
+        generatingTimeoutRef.current = null;
+      }
+    };
+  }, []);
   const targetOrigin = (() => {
     try {
       return new URL(schematicUrl, window.location.href).origin;
@@ -216,7 +234,7 @@ export function useSchematicBridge({
           (rawType.toLowerCase().includes("cancel") || rawType.toLowerCase().includes("close")));
 
       if (isCancel) {
-        if (onCancel) onCancel();
+        if (onCancelRef.current) onCancelRef.current();
         return;
       }
 
@@ -249,7 +267,7 @@ export function useSchematicBridge({
         case "EDITOR_CANCELLED":
         case "EDITOR_CLOSED": {
           setIsGenerating(false);
-          if (onCancel) onCancel();
+          if (onCancelRef.current) onCancelRef.current();
           break;
         }
         case "SCHEMATIC_READY":
@@ -283,7 +301,7 @@ export function useSchematicBridge({
           } catch (err) {
             console.error("[SchematicBridge] Generated SVG validation error:", err);
             setError(err.message);
-            if (onError) onError(err.message);
+            if (onErrorRef.current) onErrorRef.current(err.message);
           }
           break;
         }
@@ -301,11 +319,11 @@ export function useSchematicBridge({
               blockedMessage: null,
             }));
 
-            if (onApplied) onApplied(cleanSvg);
+            if (onAppliedRef.current) onAppliedRef.current(cleanSvg);
           } catch (err) {
             console.error("[SchematicBridge] Applied SVG validation error:", err);
             setError(err.message);
-            if (onError) onError(err.message);
+            if (onErrorRef.current) onErrorRef.current(err.message);
           }
           break;
         }
@@ -315,7 +333,7 @@ export function useSchematicBridge({
           const msg = payload?.message || "Terjadi kesalahan pada schematic.";
           console.error("[SchematicBridge] Engine error:", msg);
           setError(msg);
-          if (onError) onError(msg);
+          if (onErrorRef.current) onErrorRef.current(msg);
           break;
         }
 
@@ -327,11 +345,8 @@ export function useSchematicBridge({
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
-      if (generatingTimeoutRef.current) {
-        clearTimeout(generatingTimeoutRef.current);
-      }
     };
-  }, [iframeRef, targetOrigin, updateData, onApplied, onCancel, onError]);
+  }, [iframeRef, targetOrigin, updateData]);
 
   // Handshake recovery: if the iframe emitted SCHEMATIC_READY before this listener
   // attached (common in Firefox), actively probe with GET_SNAPSHOT until ready.
